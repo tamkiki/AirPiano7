@@ -8,8 +8,10 @@ Audio_Backups/
 
 # Local archives and generated Unity/test output
 /Archive/
-[Bb]uild/
-[Bb]uilds/
+/[Bb]uild/
+/AirPianoUnity/[Bb]uild/
+/[Bb]uilds/
+/AirPianoUnity/[Bb]uilds/
 [Rr]eports/
 [Oo]utput/
 __pycache__/
@@ -31,3 +33,30 @@ __pycache__/
 
 # Generated diagnostic files
 *.log
+
+# Publish only the game, firmware, build dependencies and concise guides.
+/WebPreview/
+/AirPianoUnity/Docs/*
+!/AirPianoUnity/Docs/ProjectStructure.md
+!/AirPianoUnity/Docs/SceneHierarchy.md
+!/AirPianoUnity/Docs/ScoringRules.md
+/AirPianoUnity/Reference/*
+!/AirPianoUnity/Reference/Instruments/
+/AirPianoUnity/Reference/Instruments/*
+!/AirPianoUnity/Reference/Instruments/Kantele/
+!/AirPianoUnity/Reference/Instruments/Licenses/
+/AirPianoUnity/Reference/Instruments/Licenses/Violin-CC0.txt
+/AirPianoUnity/Tools/*
+!/AirPianoUnity/Tools/Audio/
+!/AirPianoUnity/Tools/Editor/
+/AirPianoUnity/Tools/Audio/*
+!/AirPianoUnity/Tools/Audio/prepare_instrument_samples.py
+!/AirPianoUnity/Tools/Audio/calibrate_pitch.py
+/AirPianoUnity/Tools/Editor/*
+!/AirPianoUnity/Tools/Editor/OpenUnity.ps1
+/AirPianoUnity/Assets/Scripts/Tests/
+/AirPianoUnity/Assets/Scripts/Tests.meta
+/AirPianoUnity/Assets/Scripts/Editor/Tests/
+/AirPianoUnity/Assets/Scripts/Editor/Tests.meta
+/AirPianoUnity/Assets/Scripts/Editor/Review/
+/AirPianoUnity/Assets/Scripts/Editor/Review.meta

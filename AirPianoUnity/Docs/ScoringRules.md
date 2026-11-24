@@ -1,60 +1,49 @@
-# Game Mode 评分规则
+# Game Mode scoring
 
-2026-11-24检查并修正，保留100分制和原有权重。
+Every song has a maximum score of 100. For N target notes, P Perfect judgments, G Good judgments, and W wrong inputs:
 
-## 分数
+**Score = round((100 * P + 60 * G - 20 * W) / N), clamped to 0-100.**
 
-设歌曲有N个目标音符，P为Perfect次数、G为Good次数、W为Wrong次数：
-
-**最终分数 = 四舍五入((100×P + 60×G − 20×W) ÷ N)，限制在0～100。**
-
-| 判定 | 每次得分 |
+| Judgment | Credit |
 | --- | --- |
-| Perfect | 100/N |
-| Good | 60/N |
+| Perfect | 100 / N |
+| Good | 60 / N |
 | Miss | 0 |
-| Wrong | −20/N；不消耗当前目标，仍可弹对 |
-| 倒计时、过早输入和移动途中 | 0；不推进曲谱、不增加正式录音 |
+| Wrong | -20 / N; target remains available |
+| Countdown, too early, or travel | 0; no chart progress or formal recording |
 
-例如10个目标音符，5次Perfect、3次Good、2次Miss、另有2次Wrong，得分为64。全Perfect为100，全Good为60，全Miss为0。Combo仅用于反馈，不增加总分。
+Combo affects feedback only, with no score multiplier. For ten targets, 5 Perfect, 3 Good, 2 Miss, and 2 Wrong produce 64 points.
 
-## 有效时间窗
+## Timing
 
-根据用户确认的新策略，过早输入可以试听，但只能在当前目标的时间窗内获得分数。仍不设置或显示Early类别。
-
-| Level | Perfect窗口 | Good有效窗口 |
+| Level | Perfect window | Good window |
 | --- | --- | --- |
-| 1 | 节拍前后250ms | 节拍前后650ms |
-| 2 | 前后220ms | 前后550ms |
-| 3 | 前后200ms | 前后450ms |
-| 4 | 前后180ms | 前后380ms |
-| 5 | 前后160ms | 前后320ms |
+| 1 | +/-250 ms | +/-650 ms |
+| 2 | +/-220 ms | +/-550 ms |
+| 3 | +/-200 ms | +/-450 ms |
+| 4 | +/-180 ms | +/-380 ms |
+| 5 | +/-160 ms | +/-320 ms |
 
-- 正确键在Perfect窗口内得全额，其余有效窗口内得Good。
-- 超过Good截止时间未命中，只记一次Miss，但不自动跳过音符。目标保持可弹，迟到的正确输入会发声并推进曲谱，该音仍为Miss、不得分；后续节拍顺延，避免停顿导致连续跳音。仅弹出最后一个音符后自然结算，主动结束仍按提前结束处理。倒计时结束前不计分；已停在首个正确区域的Arduino手势在Go时仍可触发首音。
-- 为避免手在超声波区域之间移动时误罚，早于目标Perfect窗口的错区输入仍作为移动处理；进入判错阶段后，Wrong每次扣单音分值的20%。
-- Arduino按当前校准值补偿输入时间，默认250ms；这是配置值，并不代表本次已重新测量实体延迟。
-- 时间边界加入0.1微秒的数值容差，解决浮点运算把恰好边界上的Perfect误判成Good的问题。
-- Game Mode只用键位高亮提示，不在琴键上显示WAIT、PLAY NOW或判定文字；有效时间窗仍由后台计分。Free Mode指引保持原行为。
-- 可弹高亮使用后台可接受输入的判断：有效窗口及已超时但尚未弹出的目标均可弹奏，只有有效窗口内能得分。恐龙苹果提前下落只作预告，进入可弹状态后才与琴键一起高亮；超时苹果保留等待弹出，不生成重影。Arduino提前经过非目标区域时不发出试听杂音、不计分；倒计时试音仍保留。
+Correct input inside Perfect earns full credit; other correct input within the valid window earns Good. There is no Early category. Too-early practice may sound but earns no credit and does not advance or enter the formal take.
 
-## 评价与记录
+After the deadline, the current note receives one Miss but is not skipped. Its highlight remains available. Playing it late still sounds, records, and advances the melody with zero credit for that missed note. Future beats shift forward to avoid cascading skips. Natural completion requires playing the final note; manual ending remains available.
 
-准确率 = Hits / (Hits + Miss + Wrong) × 100%。节奏指标 = (Perfect + 0.6×Good) / Hits × 100%；没有命中时为0。
+Wrong intermediate zones earlier than the Perfect window count as unpenalized travel. Wrong input near or after the beat deducts 20% of one note's full value. Arduino timing uses the configured compensation (default 250 ms), which must be calibrated against the real hardware. Numerical edge tolerance is 0.1 microseconds.
 
-| 星级 / 评价 | 条件 |
+Game Mode keys show pitches, shortcuts, and visual feedback, without WAIT, PLAY NOW, or judgment text. Keyboard and apple cues use the same accepted-input state. Falling apples preview the target and highlight when playable; missed apples remain until played without a duplicate falling copy. Early Arduino travel through non-target zones adds no stray practice notes. Countdown practice remains audible.
+
+## Results
+
+Accuracy = Hits / (Hits + Miss + Wrong) * 100%.
+Timing = (Perfect + 0.6 * Good) / Hits * 100%, or zero with no hits.
+
+| Stars / Grade | Requirement |
 | --- | --- |
-| 5星 / S | 分数≥95且准确率≥98% |
-| 4星 / A | 分数≥85且准确率≥90% |
-| 3星 / B | 分数≥70 |
-| 2星 / C | 分数≥50 |
-| 1星 / D | 分数>0 |
-| 0星 | 分数为0 |
+| 5 / S | Score >=95 and accuracy >=98% |
+| 4 / A | Score >=85 and accuracy >=90% |
+| 3 / B | Score >=70 |
+| 2 / C | Score >=50 |
+| 1 / D | Score >0 |
+| 0 | Score =0 |
 
-提前结束会把剩余目标记为Miss，不授予星星，不保存为最高分。自然完成才保存成绩，按歌曲和速度分别记录；本次不清除既有记录。
-
-## 验证证据
-
-`Reports/Logs/ScoringAudit/Before.txt`记录修复前可在约0.02秒完成整首并获得约63分，以及边界误判。`AfterWindow.txt`记录修复后提前乱按不再完成曲谱，以及1500组随机组合与独立decimal计算结果一致。实际Unity回归、两个背景的提前试听及无键上时机文字检查见`ScoreWindowFinalResults.json`。
-
-核心校验工具使用`Reference/Validation/ScoreWindowBaseline.json`记录这次用户确认后的评分基线；历史基线仍保留，不将此次策略变更描述成“评分算法未变”。
+Ending early marks remaining targets as Miss without double-counting a pending Miss, awards no stars, and does not save a best. Natural completions save best scores by song and speed. Existing records are not reset. Storage uses the `DesertBloom.Score100.v1` namespace and song score versions.

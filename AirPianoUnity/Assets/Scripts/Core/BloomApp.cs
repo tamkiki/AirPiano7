@@ -126,7 +126,11 @@ namespace DesertBloom
             Dino=EnsureView(SceneLayout.Dino,"Dino Orchard");SceneLayout.Dino=Dino;Dino.Initialize(this);
             if(System.Array.Exists(System.Environment.GetCommandLineArgs(),a=>a=="-bloomDino"))SetTheme(BloomTheme.Dino);
             UI=stage.GetComponent<BloomUI>();if(UI==null)UI=stage.AddComponent<BloomUI>();UI.Initialize(this);
-            if(System.Array.Exists(System.Environment.GetCommandLineArgs(),a=>a=="-bloomVerify"))gameObject.AddComponent<BloomRuntimeVerify>();
+            // Development-only verification sources may be present locally, but are not a game dependency.
+            if(System.Array.Exists(System.Environment.GetCommandLineArgs(),a=>a=="-bloomVerify")){
+                var verification=typeof(BloomApp).Assembly.GetType("DesertBloom.BloomRuntimeVerify");
+                if(verification!=null)gameObject.AddComponent(verification);
+            }
         }
         T EnsureView<T>(T existing,string title) where T:Graphic {
             if(existing!=null){

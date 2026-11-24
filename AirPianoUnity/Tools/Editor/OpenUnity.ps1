@@ -17,5 +17,5 @@ if($editor){
  [AirPianoEditorWindow]::ShowWindowAsync($editor.MainWindowHandle,9) | Out-Null
  [AirPianoEditorWindow]::SetForegroundWindow($editor.MainWindowHandle) | Out-Null
 }else{
- Start-Process -FilePath $editorPath -ArgumentList ('-projectPath "'+$projectPath+'" -executeMethod DesertBloom.Editor.BloomEditorVerify.OpenOrganizedProject') -WindowStyle Normal
+ Start-Process -FilePath $editorPath -ArgumentList ('-projectPath "'+$projectPath+'"') -WindowStyle Normal
 }

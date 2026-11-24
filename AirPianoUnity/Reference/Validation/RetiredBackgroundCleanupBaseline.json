@@ -1,6 +1,0 @@
-{
-  "reason": "2026-11-24 user requested removal of unused objects. LandNote only loses the retired Dream.StepTo call; sound, petals and scoring unchanged.",
-  "methods": {
-    "LandNote": "e6a3f5bfb27c32b0ab01702f6c32de242b10a0e7e5862d971cf836139bbc06b1"
-  }
-}

@@ -7,7 +7,7 @@ CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 
 Fur Elise - theme
 https://www.mutopiaproject.org/ftp/BeethovenLv/WoO59/fur_Elise_WoO59/
-F眉r Elise 
+Fur Elise 
      BeethovenLv 
      WoO 59 
      
@@ -16,7 +16,7 @@ F眉r Elise
      Classical 
      
      
-     Breitkopf &amp; H盲rtel, 1888 
+     Breitkopf &amp; Haertel, 1888 
      Public Domain 
 
      fur_Elise_WoO59.ly 

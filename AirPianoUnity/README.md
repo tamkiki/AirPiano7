@@ -1,49 +1,34 @@
 # AirPiano
 
-Unity **2022.3.39f1**。在 Unity Hub 打开本文件夹，不要打开工作区根目录或 Archive 中的工程。
+Open this folder in **Unity 2022.3.39f1**, not the repository root.
 
-## 从这里开始
+## Run and play
 
-- 花朵场景：`Assets/Scenes/DesertFlower.unity`
-- 小恐龙场景：`Assets/Scenes/DinoOrchard.unity`
-- Arduino 连接代码：`Assets/Scripts/Arduino/ArduinoInput.cs`
-- Arduino 固件：`Arduino/AirPiano7Notes/AirPiano7Notes.ino`
-- [目录与场景结构](Docs/ProjectStructure.md)
-- [Hierarchy 对象层级](Docs/SceneHierarchy.md)
-- [Game Mode评分规则](Docs/ScoringRules.md)
-- [Arduino 连接步骤](Arduino/READY-TO-CONNECT.md)
-- [测试记录](Docs/Validation.md)
+Open `Assets/Scenes/DesertFlower.unity` or `Assets/Scenes/DinoOrchard.unity` and press Play. Both scenes share the same music, recording, scoring, and Arduino session when switching backgrounds.
 
-双击任一场景后 Play 即可。背景按钮切换到另一个实际 Unity 场景；音乐、录音、计分和 Arduino 会话共用并保留。编辑器菜单 **AirPiano → Open Desert Flower / Open Dino Orchard** 可直接打开场景。
+- Click a piano key, or press **1-7** or **A S D F G H J**.
+- **Sound** selects Piano, Guitar, or Kantele, with solo and mixed playback.
+- **Guide** controls visual guidance. **Reset / R** resets playback; **Demo / P** starts or stops the selected song demonstration.
+- **Free Mode** records live playing. **Replay my playing / Space** replays that take; **New take** clears it.
+- In **Game Mode**, browse the five songs, choose a speed, and start a level. Follow the highlighted key. Late notes remain available until played; their missed timing earns no credit. The run completes after the final note is played.
+- Switching between **Desert flower** and **Dino orchard** changes presentation while preserving the shared session.
 
-Windows 程序为 `Build/Windows/AirPiano.exe`，运行或分发时保留整个 Windows 文件夹。使用 **AirPiano → Build Windows** 重建。旧的产品设置与成绩存储键保持不变，避免更名导致历史成绩丢失。
+The five levels are Happy Birthday, Ukko Nooa, Ode to Joy, Canon in D, and Fur Elise. Harmony is permanently off; tuning is A4=440 Hz.
 
-## 开发内容
+## Build Windows
 
-| 目录 | 内容 |
-| --- | --- |
-| `Assets/Scenes` | 两个游戏场景 |
-| `Assets/Scripts` | 全部代码；Editor 和 Tests 也在此目录中 |
-| `Assets/Audio` | 钢琴、吉他、Kantele 采样与调音配置 |
-| `Assets/Music` | 五首曲目的 MIDI、曲谱与曲库配置 |
-| `Assets/Art` | 图片和美术资源 |
-| `Assets/Plugins` | TextMesh Pro 字体与插件资源 |
-| `Arduino` | Mega 2560 固件和编译/上传脚本 |
-| `Docs` | 当前说明；旧说明在 History 中 |
-| `Tools` | Audio、Music、Tests 三类开发脚本 |
-| `Reference` | 原始录音、曲谱、许可与退役资产，不参与 Unity 导入 |
-| `Reports` | 当前日志、截图；过去的输出集中在 History 中 |
-| `Build` | Windows 可运行版本 |
+Choose **AirPiano > Build Windows**. Output: `Build/Windows/AirPiano.exe`. Keep the entire Windows output folder together when running or distributing it, including license and instrument-source files copied by the builder.
 
-`Library`、`Temp`、`UserSettings` 是 Unity 自动生成的目录，不放业务文件。各类资源内部的 Resources 文件夹供 Unity 运行时加载，资源键保持不变。
+The project uses the .NET Framework API compatibility level for `System.IO.Ports`. The bundled TextMesh Pro package is referenced locally in `Packages/manifest.json`.
 
-## 验证
+## Arduino
 
-构建后在工程目录运行：
+Open [AirPiano7Notes.ino](Arduino/AirPiano7Notes/AirPiano7Notes.ino) in Arduino IDE. Select Mega 2560 / ATmega2560 and the actual serial port (COM3 on this workstation). See [wiring and upload instructions](Arduino/README-Mega2560.md) and [connection checklist](Arduino/READY-TO-CONNECT.md).
 
-```powershell
-.\Tools\Tests\run_full_preflight.ps1 -LogPrefix Organization
-python .\Tools\Tests\check_visual_logic.py --current
-```
+## Editing
 
-完整回归包含两个场景切换、歌曲与计分、音色、七键、恐龙体验、UI、Arduino 模拟与系统键盘输入。实体 Arduino 检查与模拟测试分别记录，不混为一谈。
+- [Project structure](Docs/ProjectStructure.md)
+- [Hierarchy and visual editing](Docs/SceneHierarchy.md)
+- [Scoring rules](Docs/ScoringRules.md)
+
+Music and instrument attributions remain with their assets. `Reference/Instruments/Kantele` and the associated licenses/reconstruction tools are retained for the included sample library; other development reference material is not required for the game and is excluded from Git.

@@ -1,55 +1,48 @@
-# Hierarchy 场景层级
+# Scene hierarchy
 
-两个场景都保存了实际对象，编辑模式即可展开查看。花朵场景和恐龙场景使用相同组织方式，各自保存对应的视觉根对象。
+Both scenes save actual layout objects visible in Edit mode.
 
 ```text
 AirPiano
-├─ Managers
-│  ├─ GameModeManager       关卡与计分
-│  ├─ AudioManager          音频与 AudioListener
-│  ├─ ArduinoManager        串口配置和传感器输入
-│  ├─ SceneManager          两种背景的场景切换
-│  └─ GameManager           弹奏、录音、Demo、回放
-├─ Cameras
-│  ├─ BackgroundCamera      留黑边区域背景
-│  └─ MainCamera            游戏摄像机和视口适配
-├─ Canvas                   实际 Canvas / Scaler / Raycaster
-│  └─ Viewport              1280×720设计区域
-│     ├─ Scene Objects
-│     │  └─ Desert Flowers 或 Dino Orchard
-│     └─ UI
-│        ├─ Panels
-│        │  ├─ Performance controls
-│        │  ├─ Arduino connection
-│        │  ├─ Your performance
-│        │  ├─ Song library
-│        │  ├─ Background selection
-│        │  └─ 提示、进度和音符读数
-│        ├─ Piano Keyboard
-│        │  ├─ Seven piano keys
-│        │  │  ├─ Key 1
-│        │  │  ├─ …
-│        │  │  └─ Key 7
-│        │  └─ Keyboard help
-│        └─ Overlays
-│           ├─ COM port list
-│           ├─ Browse song library
-│           ├─ Sound settings overlay
-│           └─ Challenge result overlay
-└─ EventSystem              UI点击和键盘事件
+|-- Managers
+|   |-- GameModeManager      Levels, timing, scoring
+|   |-- AudioManager         Playback and AudioListener
+|   |-- ArduinoManager       Serial configuration and sensor input
+|   |-- SceneManager         Background scene navigation
+|   `-- GameManager          Playing, takes, Demo, replay
+|-- Cameras
+|   |-- BackgroundCamera     Letterbox background
+|   `-- MainCamera           Game view and aspect adaptation
+|-- Canvas                   Canvas, CanvasScaler, GraphicRaycaster
+|   `-- Viewport             1280 x 720 design area
+|       |-- Scene Objects
+|       |   `-- Desert Flowers or Dino Orchard
+|       `-- UI
+|           |-- Panels       Controls, connection, songs, progress
+|           |-- Piano Keyboard
+|           |   |-- Seven piano keys / Key 1 ... Key 7
+|           |   `-- Keyboard help
+|           `-- Overlays
+|               |-- COM port list
+|               |-- Browse song library
+|               |-- Sound settings overlay
+|               `-- Challenge result overlay
+`-- EventSystem              UI interaction dispatch
 ```
 
-## 编辑方法
+## Editing
 
-- 串口参数：选择 `Managers/ArduinoManager`，在 Inspector 中配置 ArduinoInput。
-- 摄像机：选择 `Cameras/MainCamera`。
-- 界面位置：修改 Canvas 下对应面板或琴键的 RectTransform。运行时复用已保存的布局，不另建一份覆盖这些对象。
-- 背景绘制：选择 Scene Objects 中的视觉对象，代码分别为 DesertFlowerView、DinoOrchardView。
+- Serial settings: select `Managers/ArduinoManager` and edit ArduinoInput.
+- Camera: select `Cameras/MainCamera`.
+- Layout: edit the relevant panel/key RectTransform under Canvas. Runtime initialization reuses the authored layout.
+- Visuals: select the object under Scene Objects; its component is `DesertFlowerView` or `DinoOrchardView`.
 
-面板与七键保存的是布局骨架；动态文字、点击回调、曲库项、苹果和音频声部仍由代码在运行时初始化。动态曲库控件不会复用已经准备销毁的旧实例。
+Panels and keys save layout scaffolding. Text, callbacks, song rows, apples, and audio voices are initialized in code. Dynamic song rows do not reuse objects pending destruction.
 
-视觉通过 Canvas 的原生UI网格绘制，因此 Scene Objects 在 Canvas 内，而不是3D世界的根节点。播放期间整个 AirPiano 根对象进入 DontDestroyOnLoad，背景切换保留同一套管理器、Canvas、录音和串口。
+The visual scenes use Canvas UI meshes rather than 3D models. The persistent AirPiano root appears under DontDestroyOnLoad during Play mode. Duplicate roots loaded during navigation are disabled and destroyed. The retired Dream background has been removed. Temporarily hidden overlays and the alternate active presentation are still required.
 
-旧版 Legacy Dream 背景及资源已删除。切换场景加载出的重复 AirPiano 根对象会先停用再销毁，不在 Hierarchy 留下无用副本。花朵和恐龙两个视觉对象仍由同一会话使用；Overlays 下暂时关闭的曲库、音色和成绩弹窗也仍在使用，不能当作废弃对象删除。
+A normal build does not regenerate the layout. **AirPiano > Tools > Recreate Scenes** recreates default scenes and overwrites hand-edited layouts. Exit Play mode before editing and saving changes that should persist.
 
-普通 Build 不重建布局。菜单 `AirPiano/Tools/Recreate Scenes` 会重新生成默认场景，覆盖手工布局；修改前的启动器版本已保存在 `Reference/RetiredScenes/BeforeAuthoredHierarchy`。
+## Using your own artwork
+
+Replace the procedural view with UI Images or Sprite-based prefabs and Animator clips, connected to the existing note/judgment events. Keep animations as presentation; game timing and scoring remain in the managers. Animation completion must not trigger extra notes, recording entries, or scores.
