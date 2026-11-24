@@ -8,6 +8,7 @@ Audio_Backups/
 
 # Local archives and generated Unity/test output
 /Archive/
+/*.zip
 /[Bb]uild/
 /AirPianoUnity/[Bb]uild/
 /[Bb]uilds/

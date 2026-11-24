@@ -11,6 +11,15 @@ Use **Unity 2022.3.39f1**. In Unity Hub, add the **AirPianoUnity** folder, open 
 
 On this Windows workstation, `Open-AirPiano.cmd` opens the project. On another computer, use Unity Hub if the launcher cannot locate Unity.
 
+### Download and add to Unity Hub
+
+1. On GitHub, choose **Code > Download ZIP**.
+2. Extract the entire archive before opening the project.
+3. In Unity Hub, choose **Add > Add project from disk** and select `AirPiano7-main/AirPianoUnity` inside the extracted directory. Do not select `AirPiano7-main` itself.
+4. Confirm that the selected folder contains `Assets`, `Packages`, and `ProjectSettings/ProjectVersion.txt`, then open it with Unity **2022.3.39f1**.
+
+If Hub reports **This project is not valid**, remove the stale entry from the Hub list and add the correct folder again. On the original workstation, the valid project path is `D:/projects/AirPiano_7Note_Work/AirPianoUnity`; the old `DesertBloomUnity` and outer workspace entries are not the active project.
+
 ## Arduino IDE firmware
 
 - [AirPiano7Notes.ino](AirPianoUnity/Arduino/AirPiano7Notes/AirPiano7Notes.ino)
