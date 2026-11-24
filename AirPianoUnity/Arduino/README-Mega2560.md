@@ -42,8 +42,8 @@ Compile 不需要连接硬件。Upload 和 Monitor 会先检查 COM3 是否存�
 INFO,AIRPIANO_MEGA2560,1
 NOTE,-1,-1.0
 STATE,-1,-1.0
-NOTE,0,25.0
-STATE,0,25.0
+NOTE,0,5.0
+STATE,0,5.0
 ```
 
 INFO 是启动标识，STATE 每秒报告当前区间和过滤后的距离；只有 NOTE 变化事件触发 Unity，诊断行不会产生音符。持续 STATE 距离 -1 表示无有效回波，应检查接线、供电及手的位置。接上板子后还需实际验证上传、七区识别、移出重入和 Unity 发声。

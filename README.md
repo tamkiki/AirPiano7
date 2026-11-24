@@ -14,6 +14,13 @@
 
 两个场景：[花朵](AirPianoUnity/Assets/Scenes/DesertFlower.unity)、[小恐龙](AirPianoUnity/Assets/Scenes/DinoOrchard.unity)。目录说明见[项目结构](AirPianoUnity/Docs/ProjectStructure.md)。
 
+## Arduino IDE 代码
+
+- [打开 AirPiano7Notes.ino 固件](AirPianoUnity/Arduino/AirPiano7Notes/AirPiano7Notes.ino)
+- [接线、距离分区与上传说明](AirPianoUnity/Arduino/README-Mega2560.md)
+
+下载仓库后，用 Arduino IDE 打开 `AirPianoUnity/Arduino/AirPiano7Notes/AirPiano7Notes.ino`。选择 **Arduino Mega or Mega 2560 / ATmega2560**，本机端口为 **COM3**，再点击验证和上传。上传前在 Unity 断开 Arduino，并关闭串口监视器；上传后关闭监视器，再回 Unity 连接，波特率为 **9600**。
+
 ## 原型截图
 
 <img width="1354" height="1144" alt="image" src="https://github.com/user-attachments/assets/bd1b13e0-0e88-4378-b471-685cbf269e1c" />
