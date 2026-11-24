@@ -1,0 +1,91 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace DesertBloom
+{
+    // Canvas2D paths from the supplied HTML, tessellated into native Unity UI geometry.
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class DesertFlowerView : MaskableGraphic
+    {
+        public BloomApp App;
+        VertexHelper mesh;
+        readonly List<Vector2> path=new List<Vector2>(100);
+        readonly Color[][] outer=new Color[7][], inner=new Color[7][];
+        readonly Color[] centers=new Color[7], stamens=new Color[7];
+        protected override void Awake() {
+            base.Awake(); raycastTarget=false;
+            for(int i=0;i<7;i++) { outer[i]=System.Array.ConvertAll(BloomData.OuterHex[i],BloomData.Hex); inner[i]=System.Array.ConvertAll(BloomData.InnerHex[i],BloomData.Hex); centers[i]=BloomData.Hex(BloomData.Centers[i]); stamens[i]=BloomData.Hex(BloomData.Stamens[i]); }
+        }
+        void Update() { SetVerticesDirty(); }
+        Vector2 ScreenPoint(Vector2 p) => new Vector2((p.x/1280f-.5f)*rectTransform.rect.width,(.5f-p.y/720f)*rectTransform.rect.height);
+        void Vertex(Vector2 p,Color c) { mesh.AddVert(ScreenPoint(p),c,Vector2.zero); }
+        void Quad(Vector2 a,Vector2 b,Vector2 c,Vector2 d,Color top,Color bottom) {
+            int n=mesh.currentVertCount; Vertex(a,top); Vertex(b,top); Vertex(c,bottom); Vertex(d,bottom); mesh.AddTriangle(n,n+1,n+2); mesh.AddTriangle(n,n+2,n+3);
+        }
+        void Rect(float x,float y,float w,float h,Color top,Color bottom) { Quad(new Vector2(x,y),new Vector2(x+w,y),new Vector2(x+w,y+h),new Vector2(x,y+h),top,bottom); }
+        void Disc(Vector2 p,float r,Color center,Color edge,int count=40) {
+            int n=mesh.currentVertCount; Vertex(p,center);
+            for(int j=0;j<=count;j++) { float a=j*Mathf.PI*2/count; Vertex(p+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*r,edge); if(j>0)mesh.AddTriangle(n,n+j,n+j+1); }
+        }
+        void Line(Vector2 a,Vector2 b,float width,Color c) { var d=(b-a).normalized; var n=new Vector2(-d.y,d.x)*width*.5f; Quad(a+n,b+n,b-n,a-n,c,c); }
+        static Vector2 Bezier(Vector2 a,Vector2 b,Vector2 c,Vector2 d,float t) { float u=1-t; return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d; }
+        static Vector2 Rotate(Vector2 p,float a) { float c=Mathf.Cos(a),s=Mathf.Sin(a); return new Vector2(p.x*c-p.y*s,p.x*s+p.y*c); }
+        void Petal(Vector2 p,float angle,float length,float width,Color[] colors,float phase,float alpha=1) {
+            float wave=Mathf.Sin(phase)*.34f*width*.22f, tip=Mathf.Cos(phase*.7f)*.34f*length*.08f;
+            int n=mesh.currentVertCount;
+            for(int j=0;j<=48;j++) {
+                float t=j/48f;
+                var upper=Bezier(Vector2.zero,new Vector2(length*.32f,-width*1.05f+wave),new Vector2(length*.78f,-width*.78f-wave*.5f),new Vector2(length,tip),t);
+                var lower=Bezier(Vector2.zero,new Vector2(length*.32f,width*1.05f-wave),new Vector2(length*.78f,width*.78f+wave*.5f),new Vector2(length,tip),t);
+                Color col=t<.55f ? Color.Lerp(colors[0],colors[1],t/.55f):Color.Lerp(colors[1],colors[2],(t-.55f)/.45f); col.a*=alpha;
+                Vertex(p+Rotate(upper,angle),col); Vertex(p+Rotate(lower,angle),col);
+                if(j>0) { int a=n+(j-1)*2; mesh.AddTriangle(a,a+2,a+1); mesh.AddTriangle(a+1,a+2,a+3); }
+            }
+            Color vein=new Color(1,.98f,.95f,.22f*alpha); Line(p+Rotate(new Vector2(2,0),angle),p+Rotate(new Vector2(length*.92f,tip),angle),.8f,vein);
+        }
+        void Leaf(Vector2 p,float angle,float length,float width) {
+            int n=mesh.currentVertCount;
+            for(int i=0;i<=32;i++) { float t=i/32f; Color c=Color.Lerp(BloomData.Hex("2b5e43"),BloomData.Hex("78c286"),t); float w=2*t*(1-t)*width; Vertex(p+Rotate(new Vector2(t*length,-w),angle),c); Vertex(p+Rotate(new Vector2(t*length,w),angle),c); if(i>0) {int k=n+2*(i-1); mesh.AddTriangle(k,k+2,k+1);mesh.AddTriangle(k+1,k+2,k+3);} }
+            Line(p,p+Rotate(new Vector2(length*.88f,0),angle),.8f,new Color(.92f,1,.93f,.35f));
+        }
+        protected override void OnPopulateMesh(VertexHelper vh) {
+            vh.Clear(); if(App==null || App.DinoTheme)return; mesh=vh; float time=App.Clock;
+            Rect(0,0,1280,187,BloomData.Hex("1e3a6e"),BloomData.Hex("3b6ea5"));
+            Rect(0,187,1280,197,BloomData.Hex("3b6ea5"),BloomData.Hex("9ec5d8"));
+            Rect(0,384,1280,150,BloomData.Hex("9ec5d8"),BloomData.Hex("f6d59f"));
+            Disc(new Vector2(665,202),300*(1+App.Audio.Energy*.08f),new Color(1,.96f,.82f,.85f),new Color(1,.83f,.51f,0),80);
+            // Long drifting cloud ribbon.
+            int cloud=mesh.currentVertCount;
+            for(int i=0;i<=160;i++) {float t=i/160f; float y=160+Mathf.Sin(t*5+time*.12f)*25; Vertex(new Vector2(t*1280,y),new Color(1,.97f,.93f,.24f)); Vertex(new Vector2(t*1280,y+37),new Color(1,.97f,.93f,.12f)); if(i>0) {int k=cloud+2*(i-1);mesh.AddTriangle(k,k+2,k+1);mesh.AddTriangle(k+1,k+2,k+3);} }
+            // Flat topped mesa behind the red hills.
+            path.Clear(); path.Add(new Vector2(330,534));path.Add(new Vector2(500,458));path.Add(new Vector2(557,428));path.Add(new Vector2(736,428));path.Add(new Vector2(806,461));path.Add(new Vector2(960,534));
+            int start=mesh.currentVertCount; for(int i=0;i<path.Count;i++)Vertex(path[i],Color.Lerp(BloomData.Hex("7c6f8c"),BloomData.Hex("c47d5e"),(path[i].y-428)/106));for(int i=1;i<path.Count-1;i++)mesh.AddTriangle(start,start+i,start+i+1);
+            for(int l=0;l<3;l++) {
+                int k=mesh.currentVertCount; float baseY=508+l*39, amp=18+l*5;
+                Color c1=BloomData.Hex(l==0?"b8503a":l==1?"cf5c3c":"df7249"),c2=BloomData.Hex(l==0?"7c2d26":l==1?"8a3224":"963c28");
+                for(int i=0;i<=240;i++) {float x=i*(1280f/240),y=baseY+Mathf.Sin(x*(.0055f-l*.00085f)+.6f+l*1.6f+time*.12f)*amp+Mathf.Cos(x*.002f-l)*amp*.45f;Vertex(new Vector2(x,y),c1);Vertex(new Vector2(x,720),c2);if(i>0){int n=k+(i-1)*2;mesh.AddTriangle(n,n+2,n+1);mesh.AddTriangle(n+1,n+2,n+3);} }
+            }
+            Rect(0,620,1280,100,new Color(.84f,.42f,.26f,.12f),new Color(.16f,.08f,.09f,.72f));
+            for(int i=0;i<7;i++) {
+                float glow=App.Glow[i]; Color beam=outer[i][2]; beam.a=glow*.2f;
+                Quad(new Vector2(BloomData.KeyX(i)-8,150),new Vector2(BloomData.KeyX(i)+8,150),new Vector2(BloomData.KeyX(i)+24,700),new Vector2(BloomData.KeyX(i)-24,700),new Color(beam.r,beam.g,beam.b,0),beam);
+                Flower(i,time);
+            }
+            for(int i=0;i<65;i++) {float x=Mathf.Repeat(i*197.3f+time*(5+i%5),1280), y=Mathf.Repeat(i*71.7f-time*(3+i%4),720);Disc(new Vector2(x,y),1+i%3*.4f,new Color(1,.92f,.69f,.45f),new Color(1,.92f,.69f,0),8);}
+            foreach(var p in App.Falling) {float t=Mathf.Clamp01(p.Progress),s=.5f-.5f*Mathf.Cos(t*Mathf.PI);Vector2 pos=Vector2.Lerp(p.Start,new Vector2(BloomData.KeyX(p.Note),606),s);pos.x+=Mathf.Sin(t*Mathf.PI*2+p.Phase)*14*Mathf.Sin(t*Mathf.PI);Petal(pos,Mathf.PI*.5f+Mathf.Sin(time*2+p.Phase)*.25f,38,18*(.72f+.28f*Mathf.Cos(time*3+p.Phase)),outer[p.Note],time*3,Mathf.Clamp01(p.Life));}
+        }
+        void Flower(int i,float time) {
+            Vector2 p=App.FlowerPosition(i);float open=App.Open[i],r=BloomData.Radius[i]*.84f*(.82f+open*.52f),w=r*BloomData.Aspect[i]*(.86f+open*.34f);
+            Color halo=outer[i][2];halo.a=.14f+App.Glow[i]*.25f;Disc(p,r*1.9f,halo,new Color(halo.r,halo.g,halo.b,0));
+            Vector2 bottom=new Vector2(p.x+(i-3)*12,533),mid=new Vector2(p.x+Mathf.Sin(time*.7f+i*.85f)*16,(p.y+533)*.52f);
+            Vector2 last=p+new Vector2(0,r*.22f);
+            for(int n=1;n<=20;n++){float t=n/20f;Vector2 q=(1-t)*(1-t)*(p+new Vector2(0,r*.22f))+2*(1-t)*t*mid+t*t*bottom;Line(last,q,3.5f,BloomData.Hex("3b7a57"));last=q;}
+            Leaf(mid-new Vector2(0,10),-2.55f+Mathf.Sin(time*1.2f+i)*.08f,32,22);Leaf(mid+new Vector2(0,8),-.55f+Mathf.Sin(time*1.1f+i)*.08f,35,24);
+            for(int j=0;j<BloomData.Petals[i];j++) {float attached=App.Attached[i][j]; if(attached<.02f)continue;float a=j*2*Mathf.PI/BloomData.Petals[i]-Mathf.PI*.5f; a+=(1-Mathf.Min(1,open))*Mathf.Sin(a)*.22f+Mathf.Sin(time*.65f+i*.85f)*.065f;Petal(p,a,r*(.5f+.55f*attached),w*(.55f+.5f*attached),outer[i],time*1.8f+j*1.9f,Mathf.Min(1,attached*1.15f));}
+            for(int j=0;j<BloomData.Petals[i];j++)Petal(p,(j+.5f)*2*Mathf.PI/BloomData.Petals[i]-Mathf.PI*.5f,r*(.52f+open*.36f),w*(.52f+open*.32f),inner[i],time*2.1f+j*1.1f,.96f);
+            float cr=r*(.17f+open*.1f);Disc(p,cr,centers[i],new Color(outer[i][0].r,outer[i][0].g,outer[i][0].b,0),24);
+            for(int s=0;s<11;s++){float a=s*Mathf.PI*2/11+time*.25f;Vector2 end=p+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*cr*(.7f+open*.68f);Line(p,end,1.1f,stamens[i]);Disc(end,1.8f,stamens[i],stamens[i],8);}
+        }
+    }
+}

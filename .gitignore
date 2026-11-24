@@ -5,3 +5,29 @@
 UserSettings/
 Tools/__pycache__/
 Audio_Backups/
+
+# Local archives and generated Unity/test output
+/Archive/
+[Bb]uild/
+[Bb]uilds/
+[Rr]eports/
+[Oo]utput/
+__pycache__/
+.vs/
+*.csproj
+*.sln
+*.user
+*.pidb
+*.pdb
+*.opendb
+*.VC.db
+
+# Local credentials
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+
+# Generated diagnostic files
+*.log

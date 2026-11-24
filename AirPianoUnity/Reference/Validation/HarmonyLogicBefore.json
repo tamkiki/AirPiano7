@@ -1,0 +1,14 @@
+{
+  "files": {
+    "BloomSongs.cs": "0d08d1129c62d10a360c65b223978765dddd728ef4e15af65ce554346eb08e53",
+    "BloomChallengeEngine.cs": "3ab49f96bce996a847d012126eb9ed1b1ba2b60188b92e2610e84b9c7f56fd7a",
+    "BloomSerial.cs": "c65434ae15b333e2d3c2caef26b333a2a7566237cf58ed9ad75458f8ea6d123a",
+    "BloomArrangement.cs": "00c93960c06434c305e1c03bdad6efa3e17dfa597a475fc342fa78f6df256b4e"
+  },
+  "methods": {
+    "TriggerNote": "f68ae5a7bcf9ccb1a560a59da141ccd6f4db0bd8007a63aa9424b546d545f95e",
+    "CaptureSettings": "1f8b01faf33e19c45f68b945cd4ce575bfdb1833ecf8794b0204f81fe92971aa",
+    "StartReplay": "f114db45e714b414b699cdc1206f4bda772c29dec47b1a449abab3ed3c75fcbc",
+    "LandNote": "ec6f972d3048b1590968541fe93d1f0d568be3112137eccd15f55b6cb9c2566e"
+  }
+}

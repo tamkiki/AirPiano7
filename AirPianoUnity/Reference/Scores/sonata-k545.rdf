@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:mp="http://www.mutopiaproject.org/piece-data/0.1/">
+
+<rdf:Description rdf:about=".">
+    <mp:title>Sonata Facile - First movement</mp:title>
+    <mp:composer>MozartWA</mp:composer>
+    <mp:opus>K 545</mp:opus>
+    <mp:lyricist/>
+    <mp:for>Piano</mp:for>
+    <mp:date/>
+    <mp:style>Classical</mp:style>
+    <mp:metre/>
+    <mp:arranger/>
+    <mp:source>IMSLP</mp:source>
+    <mp:licence>Creative Commons Attribution-ShareAlike 3.0</mp:licence>
+
+    <mp:lyFile>K545-1.ly</mp:lyFile>
+    <mp:midFile>K545-1.mid</mp:midFile>
+    <mp:psFileA4>K545-1-a4.ps.gz</mp:psFileA4>
+    <mp:pdfFileA4>K545-1-a4.pdf</mp:pdfFileA4>
+    <mp:psFileLet>K545-1-let.ps.gz</mp:psFileLet>
+    <mp:pdfFileLet>K545-1-let.pdf</mp:pdfFileLet>
+    <mp:pngFile>K545-1-preview.png</mp:pngFile>
+    <mp:pngHeight>129</mp:pngHeight>
+    <mp:pngWidth>539</mp:pngWidth>
+
+    <mp:id>Mutopia-2013/09/01-998</mp:id>
+    <mp:maintainer>Alejandro Sierra</mp:maintainer>
+    <mp:maintainerEmail>algsierra@gmail.com</mp:maintainerEmail>
+    <mp:maintainerWeb/>
+    <mp:moreInfo/>
+    <mp:lilypondVersion>2.16.1</mp:lilypondVersion>
+</rdf:Description>
+
+</rdf:RDF>

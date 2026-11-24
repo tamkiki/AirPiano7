@@ -1,0 +1,11 @@
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/Reports/
+/UserSettings/
+/Build/
+/Arduino/Build/
+/Arduino/Output/
+*.csproj
+*.sln
