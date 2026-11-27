@@ -7,11 +7,11 @@ namespace DesertBloom
     {
         readonly Dictionary<int, AudioClip> clips = new Dictionary<int, AudioClip>();
         readonly List<AudioSource> voices = new List<AudioSource>();
-        sealed class VoiceEnvelope {public AudioSource Source;public bool Melody,Fading;public int Pitch;public BloomInstrument Instrument;public double Start,FadeStart,FadeEnd;public float Gain;}
+        sealed class VoiceEnvelope {public AudioSource Source;public BloomVoiceRelease Envelope;public bool Melody,Fading;public int Pitch;public BloomInstrument Instrument;public double Start,FadeStart,FadeEnd;public float Gain;}
         readonly List<VoiceEnvelope> envelopes=new List<VoiceEnvelope>();
         public void BeginMelodyNote(int pitch,double at,bool singleLine) {
-            foreach(var voice in envelopes)if(voice.Melody && !voice.Fading && voice.Source.isPlaying && (singleLine || voice.Pitch==pitch)) {
-                voice.Fading=true;voice.FadeStart=at;voice.FadeEnd=at+(voice.Instrument==BloomInstrument.Kantele?.16:.10);voice.Gain=voice.Source.volume;
+            foreach(var voice in envelopes)if(voice.Melody && !voice.Fading && voice.Start<at-.0001 && (singleLine || voice.Pitch==pitch)) {
+                Release(voice,at,.018);
             }
         }
         readonly HashSet<AudioSource> harmonyVoices=new HashSet<AudioSource>();
@@ -19,18 +19,17 @@ namespace DesertBloom
             double now=AudioSettings.dspTime;
             foreach(var voice in envelopes)if(harmonyVoices.Contains(voice.Source)){
                 if(voice.Start>now || !voice.Source.isPlaying){voice.Source.Stop();voice.Fading=voice.Melody=false;}
-                else {voice.Fading=true;voice.FadeStart=now;voice.FadeEnd=now+.035;voice.Gain=voice.Source.volume;}
+                else Release(voice,now,.018);
             }
             harmonyVoices.Clear();
         }
         public void BeginHarmonyChord(double at){
             foreach(var voice in envelopes)if(harmonyVoices.Contains(voice.Source) && !voice.Fading){
                 if(voice.Start>=at){voice.Source.Stop();voice.Melody=voice.Fading=false;harmonyVoices.Remove(voice.Source);}
-                else {voice.Fading=true;voice.FadeStart=at;voice.FadeEnd=at+.06;voice.Gain=voice.Source.volume;}
+                else Release(voice,at,.018);
             }
         }
         public int ActiveHarmonyVoices {get{int count=0;foreach(var voice in harmonyVoices)if(voice.isPlaying)count++;return count;}}
-        AudioReverbFilter reverb;
         int next;
         readonly BloomSampleBank recorded=new BloomSampleBank();
         public int SampleCount(BloomInstrument instrument)=>instrument==BloomInstrument.Piano?piano.Count:recorded.Count(instrument);
@@ -47,16 +46,18 @@ namespace DesertBloom
             if(GetComponent<AudioListener>()==null)gameObject.AddComponent<AudioListener>();
             var host=new GameObject("Voice Pool");host.transform.SetParent(transform,false);host.SetActive(false);
             for (int i=0;i<128;i++) {
-                var s = host.AddComponent<AudioSource>(); s.playOnAwake=false; s.spatialBlend=0; voices.Add(s);envelopes.Add(new VoiceEnvelope{Source=s});
+                var node=new GameObject("Note voice "+i);node.transform.SetParent(host.transform,false);
+                var s=node.AddComponent<AudioSource>();s.playOnAwake=false;s.spatialBlend=0;s.ignoreListenerPause=true;
+                var envelope=node.AddComponent<BloomVoiceRelease>();envelope.ResetEnvelope(AudioSettings.outputSampleRate);
+                voices.Add(s);envelopes.Add(new VoiceEnvelope{Source=s,Envelope=envelope});
             }
-            reverb = host.AddComponent<AudioReverbFilter>();
-            reverb.reverbPreset = AudioReverbPreset.Concerthall;
+            foreach(var effect in GetComponentsInChildren<AudioReverbFilter>(true))effect.enabled=false;
             LoadPiano();
             recorded.Load();
-            SetReverb(.18f);
+            SetReverb(0);
             host.SetActive(true);
         }
-        public void SetReverb(float amount) { reverb.dryLevel=0; reverb.room=Mathf.Lerp(-10000,-700,amount); reverb.reverbLevel=Mathf.Lerp(-10000,100,amount); }
+        public void SetReverb(float amount) { } // Compatibility only: playback is always dry.
         sealed class PianoSample { public float[] Data; public int Rate,Attack; public float RootHz,Peak; }
         readonly List<PianoSample> piano=new List<PianoSample>();
         public int PianoSampleCount => piano.Count;
@@ -84,28 +85,10 @@ namespace DesertBloom
         public BloomInstrument LastInstrument {get;private set;}
         public double ToneAt(int semitone,bool tuning,double at,float gain=.8f,float pan=0,float duration=1.1f,bool accompaniment=false,BloomInstrument instrument=BloomInstrument.Piano)
         {
-            duration=Mathf.Clamp(duration,.2f,3.8f);
-            if(instrument==BloomInstrument.Guitar)duration=Mathf.Max(duration,.30f);
-            if(instrument==BloomInstrument.Kantele)duration=Mathf.Max(duration,.50f);
-            int lengthId=Mathf.RoundToInt(duration*20);
-            int id=(int)instrument*10000000+(accompaniment?2000000:0)+(semitone+100)*1000+lengthId;
-            if(!clips.TryGetValue(id,out var clip)) {
-                float frequency=BloomData.Frequency(semitone,tuning);PianoSample selected=piano[0];float error=float.MaxValue;
-                foreach(var sample in piano){float e=Mathf.Abs(Mathf.Log(frequency/sample.RootHz,2));if(e<error){error=e;selected=sample;}}
-                const int rate=24000;float seconds=lengthId/20f;var samples=new float[Mathf.CeilToInt(rate*seconds)];
-                double ratio=frequency/selected.RootHz;float release=Mathf.Min(.18f,seconds*.24f);
-                if(instrument!=BloomInstrument.Piano)samples=recorded.Render(instrument,frequency,seconds,rate,accompaniment);
-                else for(int i=0;i<samples.Length;i++) {
-                    double t=(double)i/rate,pos=selected.Attack+t*selected.Rate*ratio;int index=(int)pos;
-                    if(index+1>=selected.Data.Length)break;
-                    float value=Mathf.Lerp(selected.Data[index],selected.Data[index+1],(float)(pos-index));
-                    float envelope=Mathf.Min(1,(float)t/.004f)*Mathf.Clamp01((seconds-(float)t)/release);
-                    if(accompaniment)envelope*=Mathf.Exp(-(float)t*.6f);
-                    samples[i]=value/selected.Peak*.46f*envelope;
-                }
-                clip=AudioClip.Create(BloomInstruments.Names[(int)instrument]+" "+frequency.ToString("F1")+" Hz / "+seconds,samples.Length,1,rate,false);clip.SetData(samples,0);clips[id]=clip;
-            }
+            if(accompaniment)return at;
+            var clip=PrepareTone(semitone,tuning,duration,instrument);
             int slot=next++ % voices.Count;var source=voices[slot];source.Stop();source.clip=clip;source.volume=gain;source.panStereo=pan;
+            envelopes[slot].Envelope.ResetEnvelope(AudioSettings.outputSampleRate);
             harmonyVoices.Remove(source);if(accompaniment)harmonyVoices.Add(source);
             double actualStart=System.Math.Max(at,AudioSettings.dspTime+.005);source.PlayScheduled(actualStart);
             var voiceState=envelopes[slot];voiceState.Melody=!accompaniment;voiceState.Fading=false;voiceState.Pitch=semitone;voiceState.Instrument=instrument;voiceState.Start=actualStart;
@@ -113,14 +96,38 @@ namespace DesertBloom
             LastInstrument=instrument;LastFrequency=BloomData.Frequency(semitone,tuning);VoiceScheduled?.Invoke(semitone,tuning,actualStart,gain,duration,accompaniment);
             return actualStart;
         }
+        public AudioClip PrepareTone(int semitone,bool tuning,float duration,BloomInstrument instrument){
+            duration=Mathf.Clamp(duration,.06f,3.8f);
+            int lengthId=Mathf.RoundToInt(duration*100);
+            int id=(int)instrument*10000000+(semitone+100)*1000+lengthId;
+            if(!clips.TryGetValue(id,out var clip)) {
+                float frequency=BloomData.Frequency(semitone,tuning);PianoSample selected=piano[0];float error=float.MaxValue;
+                foreach(var sample in piano){float e=Mathf.Abs(Mathf.Log(frequency/sample.RootHz,2));if(e<error){error=e;selected=sample;}}
+                const int rate=24000;float seconds=lengthId/100f;var samples=new float[Mathf.CeilToInt(rate*seconds)];
+                double ratio=frequency/selected.RootHz;float release=Mathf.Min(.18f,seconds*.24f);
+                if(instrument!=BloomInstrument.Piano)samples=recorded.Render(instrument,frequency,seconds,rate,false);
+                else for(int i=0;i<samples.Length;i++) {
+                    double t=(double)i/rate,pos=selected.Attack+t*selected.Rate*ratio;int index=(int)pos;
+                    if(index+1>=selected.Data.Length)break;
+                    float value=Mathf.Lerp(selected.Data[index],selected.Data[index+1],(float)(pos-index));
+                    float envelope=Mathf.Min(1,(float)t/.004f)*Mathf.Clamp01((seconds-(float)t)/release);
+                    envelope*=Mathf.Clamp01((float)((selected.Data.Length-1-pos)/(selected.Rate*ratio*.015)));
+
+                    samples[i]=value/selected.Peak*.46f*envelope;
+                }
+                clip=AudioClip.Create(BloomInstruments.Names[(int)instrument]+" "+frequency.ToString("F1")+" Hz / "+seconds,samples.Length,1,rate,false);clip.SetData(samples,0);clips[id]=clip;
+            }
+            return clip;
+        }
+        public void ResumeListener(){AudioListener.pause=false;var listener=GetComponent<AudioListener>();if(listener!=null)listener.enabled=true;}
         void Update() {
             Energy=Mathf.MoveTowards(Energy,0,Time.unscaledDeltaTime*.35f);double now=AudioSettings.dspTime;
             foreach(var voice in envelopes)if(voice.Fading && now>=voice.FadeStart) {
                 if(now>=voice.FadeEnd){voice.Source.Stop();voice.Fading=voice.Melody=false;}
-                else voice.Source.volume=voice.Gain*Mathf.Pow(1-(float)((now-voice.FadeStart)/(voice.FadeEnd-voice.FadeStart)),2);
             }
         }
-        public void Silence() { foreach(var s in voices)s.Stop();foreach(var voice in envelopes)voice.Melody=voice.Fading=false;harmonyVoices.Clear();Energy=0; }
+        static void Release(VoiceEnvelope voice,double at,double seconds){voice.Fading=true;voice.FadeStart=at;voice.FadeEnd=at+seconds;voice.Envelope.Fade(at,seconds);}
+        public void Silence() {double now=AudioSettings.dspTime;foreach(var voice in envelopes){if(voice.Start>now || !voice.Source.isPlaying){voice.Source.Stop();voice.Melody=voice.Fading=false;}else Release(voice,now,.018);}harmonyVoices.Clear();Energy=0;}
         void OnDestroy() { foreach(var c in clips.Values)if(c)Destroy(c); }
     }
 }

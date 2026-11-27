@@ -6,6 +6,8 @@ namespace DesertBloom {
         [Serializable] public sealed class Entry {public string file,title,composer,category,id,source;public int level=3,limit=32,track=-1,start;}
         [Serializable] public sealed class Manifest {public Entry[] songs;}
         static bool loaded;
+        static readonly System.Collections.Generic.Dictionary<string,BloomSong> references=new System.Collections.Generic.Dictionary<string,BloomSong>();
+        public static BloomSong Reference(BloomSong song)=>references.TryGetValue(song.Id,out var original)?original:song;
         public static string ImportDirectory=>Path.Combine(Application.persistentDataPath,"ImportedSongs");
         public const string VivaSource="https://www.mididb.com/coldplay/viva-la-vida-midi/";
         public static int ImportVivaDemo(string path)=>Import(path,"Viva la Vida","Pop",5,29,"Coldplay / Hit Trax demo",VivaSource,38);
@@ -24,7 +26,8 @@ namespace DesertBloom {
             if(asset!=null)foreach(var entry in JsonUtility.FromJson<Manifest>(asset.text).songs) {
                 var midi=Resources.Load<TextAsset>("Scores/"+entry.file);
                 if(midi==null)throw new InvalidDataException("Missing score "+entry.file);
-                BloomSongs.Add(BloomArrangement.Refine(BloomMidi.Parse(midi.bytes,entry.title,entry.level,entry.category,entry.composer,entry.limit,entry.track,entry.id,entry.source,entry.start)));
+                var original=BloomMidi.Parse(midi.bytes,entry.title,entry.level,entry.category,entry.composer,entry.limit,entry.track,entry.id,entry.source,entry.start);
+                references[original.Id]=original;BloomSongs.Add(BloomArrangement.Refine(original));
             }
             Array.Sort(BloomSongs.All,(a,b)=>a.Level.CompareTo(b.Level));
             if(BloomSongs.All.Length!=5)throw new InvalidDataException("Exactly five built-in level scores are required.");

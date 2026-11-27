@@ -35,6 +35,7 @@ namespace DesertBloom {
                 double t=(double)i/rate,position=t*sample.Rate*ratio;int index=(int)position;
                 if(index+1>=sample.Data.Length)break;
                 float envelope=Mathf.Min(1,(float)t/attack)*Mathf.Clamp01((seconds-(float)t)/release);
+                envelope*=Mathf.Clamp01((float)((sample.Data.Length-1-position)/(sample.Rate*ratio*.015)));
                 if(accompaniment)envelope*=Mathf.Exp(-(float)t*.6f);
                 data[i]=Mathf.Lerp(sample.Data[index],sample.Data[index+1],(float)(position-index))*.46f/sample.Peak*envelope;
             }

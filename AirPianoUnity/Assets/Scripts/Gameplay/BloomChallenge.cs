@@ -5,21 +5,23 @@ namespace DesertBloom
 {
     public sealed class BloomChallenge : MonoBehaviour
     {
-        [Min(1)] public float zoneWidthCm=21;
+        [Min(1)] public float zoneWidthCm=10;
         [Min(.1f)] public float stableDetectionSeconds=.30f;
         [Min(.3f)] public float releaseAndReturnSeconds=.65f;
         [Range(0,.6f)] public float arduinoOffsetSeconds=.25f;
         public BloomChallengeEngine Engine {get;}=new BloomChallengeEngine();
         public BloomChart Chart {get;private set;}
+        public BloomAttemptHistory History {get;private set;}
         public bool ResultsVisible {get;private set;}
         public bool NewBest {get;private set;}
         public bool Active => Engine.Active;
         public static readonly float[] Speeds={.75f,1f,1.25f,1.5f,2f};
         public float Speed {get;private set;}=1;
         int presentationFrame=-1;double presentationTime;
-        public double PresentationTime {get{if(presentationFrame!=Time.frameCount){presentationFrame=Time.frameCount;presentationTime=AudioSettings.dspTime;}return presentationTime;}}
+        public double PresentationTime {get{if(presentationFrame!=Time.frameCount){presentationFrame=Time.frameCount;presentationTime=app.PerformanceTime;}return presentationTime;}}
         public double CueLeadSeconds=>1.6/Speed;
-        public int CueKey=>Engine.IsInputWindowOpen(PresentationTime) && !app.Feedback.FeedbackActive(PresentationTime)?Engine.Expected:-1;
+        public int PreviewKey=>Active && !app.FocusPaused && Engine.Due-PresentationTime<=CueLeadSeconds && !app.Feedback.HoldsNextCue(PresentationTime)?Engine.Expected:-1;
+        public int CueKey=>!app.FocusPaused && PresentationTime>=Engine.Due && Engine.IsInputWindowOpen(PresentationTime) && !app.Feedback.HoldsNextCue(PresentationTime)?Engine.Expected:-1;
         BloomApp app;
         int zone=-1;
         bool handledResult,seededFirst,saveProgress;
@@ -28,9 +30,10 @@ namespace DesertBloom
             app=performance;
             Engine.Judged-=app.ReceiveJudgment;Engine.Judged+=app.ReceiveJudgment;
             saveProgress=!System.Array.Exists(System.Environment.GetCommandLineArgs(),a=>a=="-bloomVerify");
+            History=new BloomAttemptHistory(saveProgress);
             RebuildChart();
         }
-        public void RebuildChart(){Chart=new BloomChart(app.SelectedSong,Profile,Speed);}
+        public void RebuildChart(){Chart=new BloomChart(app.SelectedSong,Profile,Speed);app.RequestSoundWarmup();}
         public bool SetSpeed(float speed){if(Active || ResultsVisible || app.Replay || Array.IndexOf(Speeds,speed)<0)return false;Speed=speed;RebuildChart();return true;}
         public void CycleSpeed(){int index=Array.IndexOf(Speeds,Speed);SetSpeed(Speeds[(index+1)%Speeds.Length]);}
         string Key(BloomSong song,string suffix)=>"DesertBloom.Score100.v1."+song.ScoreVersion+"."+song.Id+(Speed==1?"":".speed"+Mathf.RoundToInt(Speed*100))+"."+suffix;
@@ -40,15 +43,17 @@ namespace DesertBloom
         public int BestStars(BloomSong song)=>PlayerPrefs.GetInt(Key(song,"stars"),0);
         public void StartRun() {
             if(!app.SelectedSong.Available)return;
-            app.NewTake();app.UseSongScale();
-            RebuildChart();handledResult=seededFirst=false;ResultsVisible=NewBest=false;
+            if(app.UI!=null)app.UI.EnterGameModeForRun();
+            app.PreserveFreeTakeForRun();app.NewTake();app.UseSongScale();
+            RebuildChart();app.EnsureSongSoundReady();handledResult=seededFirst=false;ResultsVisible=NewBest=false;
             Engine.Start(Chart,AudioSettings.dspTime);
         }
         public void EndRun(){Engine.EndEarly();HandleResult();}
-        public void Cancel(){Engine.Cancel();ResultsVisible=false;handledResult=false;if(app!=null)app.Feedback.Clear();}
+        public void Cancel(){app.CancelFocusPause();if(Active){Engine.EndEarly();HandleResult();}Engine.Cancel();ResultsVisible=false;handledResult=false;if(app!=null)app.Feedback.Clear();}
         public void HideResults(){ResultsVisible=false;}
         public void UpdateZone(int note){zone=note;}
         public bool Submit(int note,double now,bool fromArduino) {
+            if(app.FocusPaused)return false;
             if(ResultsVisible)return false;
             if(!Active)return true;
             if(Engine.State==BloomRunState.Countdown && now<Engine.Origin){Engine.Submit(note,now);return false;}
@@ -63,7 +68,7 @@ namespace DesertBloom
             arduinoOffsetSeconds=steps[(current+1)%steps.Length];
         }
         void Update() {
-            if(!Active)return;
+            if(!Active || app.FocusPaused)return;
             bool wasCountdown=Engine.State==BloomRunState.Countdown;
             Engine.Tick(AudioSettings.dspTime,app.Serial.InputReady?arduinoOffsetSeconds:0);
             // A hand already settled in the first zone should not need an artificial release at Go.
@@ -74,6 +79,7 @@ namespace DesertBloom
             if(handledResult || Engine.State!=BloomRunState.Complete)return;
             handledResult=true;ResultsVisible=true;
             var result=Engine.Result;
+            History.Add(Chart.Song,Speed,result);
             NewBest=result.Completed && result.Score>BestScore(Chart.Song);
             if(saveProgress && result.Completed) {
                 var song=Chart.Song;

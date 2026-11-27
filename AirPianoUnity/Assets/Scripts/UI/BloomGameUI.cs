@@ -74,19 +74,20 @@ namespace DesertBloom
             bool busy=challenge.Active;
             RefreshSongLibrary();
             State(gameSpeed,"Speed: "+challenge.Speed.ToString("0.00")+"x  >",challenge.Speed!=1);gameSpeed.interactable=!busy && !app.Replay && !challenge.ResultsVisible;
-            State(startRun,busy?"End run":"Start Level "+song.Level,busy);
+            State(startRun,busy?"End run":app.Replay?"Stop playback":LevelSelected?"Start Level "+song.Level:"Choose a level first",busy);
+            State(browseSongs,LevelSelected?"Change level":"1  Choose a level",!LevelSelected);
             State(offset,"Arduino offset: "+(challenge.arduinoOffsetSeconds*1000).ToString("F0")+" ms");offset.interactable=!busy;
-            foreach(var control in new[]{guide,demo})control.interactable=true;
+            guide.interactable=!GameModeSelected && !busy && !app.Replay;demo.interactable=app.SelectedSong.Available && !busy && !app.TakeReplay;
             takeReplay.interactable=app.RecordedCount>0;
             runHud.gameObject.SetActive(busy);
             if(busy) {
                 int total=song.Notes.Length;
                 runHeader.text="LEVEL "+song.Level+" / "+song.Title+"    "+engine.Index+" / "+total+"    SCORE "+engine.Score+" / 100    COMBO "+engine.Combo;
                 bool counting=engine.State==BloomRunState.Countdown;
-                runFeedback.text=counting?"GET READY  "+Math.Max(1,(int)Math.Ceiling(engine.Origin-AudioSettings.dspTime)):"";
+                runFeedback.text=counting?"GET READY  "+Math.Max(1,(int)Math.Ceiling(engine.Origin-AudioSettings.dspTime))+" / First key: "+(engine.Expected+1)+" / "+"ASDFGHJ"[engine.Expected]:"";
                 runFeedback.color=engine.Judgment==BloomJudgment.Wrong || engine.Judgment==BloomJudgment.Miss?new Color(1,.4f,.35f):engine.Judgment==BloomJudgment.Perfect?new Color(.55f,1,.72f):new Color(1,.9f,.63f);
                 int expected=challenge.CueKey;string reset=engine.Index>0 && expected==song.Notes[engine.Index-1]?" / lift out, then return":"";
-                runNext.text=counting || app.Feedback.FeedbackActive(challenge.PresentationTime)?"":expected>=0?"TARGET: "+app.KeyLabel(expected)+" / KEY "+(expected+1)+"    BEAT IN "+Math.Max(0,engine.Due-challenge.PresentationTime).ToString("F1")+" s"+reset:"";
+                runNext.text=counting || app.Feedback.FeedbackActive(challenge.PresentationTime)?"":expected>=0?"PRESS "+(expected+1)+" / "+"ASDFGHJ"[expected]+reset:"";
                 runProgress.rectTransform.sizeDelta=new Vector2(736f*engine.Index/total,3);
             }
             resultScrim.gameObject.SetActive(challenge.ResultsVisible && !(app.Dino!=null && app.Dino.SettlingResult));

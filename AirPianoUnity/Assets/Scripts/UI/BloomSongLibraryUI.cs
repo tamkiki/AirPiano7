@@ -5,7 +5,8 @@ using UnityEngine.UI;
 namespace DesertBloom {
     public sealed partial class BloomUI {
         RectTransform libraryScrim,libraryContent;
-        TMP_Text librarySelection,libraryCategory,libraryStatus;
+        TMP_Text librarySelection,libraryCategory,libraryStatus,libraryHeading,libraryHelp;
+        bool songLibraryForFree;
         Button browseSongs,popImport;
         Button gameSpeed;float librarySpeed=1;
         public Button SpeedButton=>gameSpeed;
@@ -20,19 +21,19 @@ namespace DesertBloom {
         void InitializeSongLibrary() {
             var sidebar=Panel(transform,"Song library",12,360,198,338);
             Label(sidebar,"Library title",12,7,174,22,"Game Mode",12,TextAlignmentOptions.MidlineLeft);
-            browseSongs=Action(sidebar,"Browse songs",12,32,174,()=>{app.Challenge.Cancel();app.StopPlayback();portList.gameObject.SetActive(false);RefreshSongLibrary();libraryScrim.gameObject.SetActive(true);libraryScrim.SetAsLastSibling();if(instrumentMenu!=null)instrumentMenu.gameObject.SetActive(false);},30);
+            browseSongs=Action(sidebar,"Browse songs",12,32,174,OpenLevelSelection,30);
             librarySelection=Label(sidebar,"Selected song",12,70,174,54,"",15,TextAlignmentOptions.TopLeft);librarySelection.enableWordWrapping=true;
             libraryCategory=Label(sidebar,"Category and level",12,130,174,23,"",12,TextAlignmentOptions.MidlineLeft);
             songInfo=Label(sidebar,"Air difficulty",12,158,174,56,"",11,TextAlignmentOptions.TopLeft);songInfo.enableWordWrapping=true;
             gameSpeed=Action(sidebar,"Game speed",12,216,174,app.Challenge.CycleSpeed,28);
-            startRun=Action(sidebar,"Start challenge",12,254,174,()=>{if(app.Challenge.Active)app.Challenge.EndRun();else app.Challenge.StartRun();},30);
+            startRun=Action(sidebar,"Start challenge",12,254,174,PrimaryAction,30);
             offset=Action(sidebar,"Air timing offset",12,291,174,app.Challenge.CycleOffset,24);
             Label(sidebar,"Start shortcut",12,318,174,16,"ENTER starts / ends a run",10);
             libraryScrim=Panel(transform,"Browse song library",0,0,1280,720);libraryScrim.GetComponent<Image>().color=new Color(.025f,.04f,.07f,.88f);libraryScrim.GetComponent<Image>().raycastTarget=true;
             var panel=Panel(libraryScrim,"Library dialog",278,110,724,510);panel.GetComponent<Image>().color=new Color(.09f,.10f,.14f,1);
-            Label(panel,"Library heading",22,12,540,34,"CHOOSE LEVEL 1 - 5",23,TextAlignmentOptions.MidlineLeft);
+            libraryHeading=Label(panel,"Library heading",22,12,540,34,"1  CHOOSE YOUR LEVEL",23,TextAlignmentOptions.MidlineLeft);
             Action(panel,"Close",608,15,94,()=>libraryScrim.gameObject.SetActive(false),30);
-            Label(panel,"Level guide",22,62,680,30,"Higher levels: faster notes, more movement, longer runs.",13,TextAlignmentOptions.MidlineLeft);
+            libraryHelp=Label(panel,"Level guide",22,62,680,30,"Choose a level. Guidance previews it without scoring. Start begins a scored run.",13,TextAlignmentOptions.MidlineLeft);
             var viewport=Rect(panel,"Song list viewport",22,106,680,308);viewport.gameObject.AddComponent<RectMask2D>();
             var scroll=viewport.gameObject.AddComponent<ScrollRect>();scroll.viewport=viewport;scroll.horizontal=false;scroll.movementType=ScrollRect.MovementType.Clamped;scroll.scrollSensitivity=30;
             var catcher=viewport.gameObject.AddComponent<Image>();catcher.color=new Color(1,1,1,.015f);catcher.raycastTarget=true;
@@ -42,15 +43,25 @@ namespace DesertBloom {
             handle.rectTransform.sizeDelta=Vector2.zero;handle.rectTransform.anchoredPosition=Vector2.zero;handle.rectTransform.pivot=new Vector2(.5f,.5f);
             var scrollbar=bar.gameObject.AddComponent<Scrollbar>();scrollbar.direction=Scrollbar.Direction.BottomToTop;scrollbar.handleRect=handle.rectTransform;scrollbar.targetGraphic=handle;
             scroll.verticalScrollbar=scrollbar;scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
-            libraryStatus=Label(panel,"Library status",22,447,680,42,"Five built-in themes / all songs available offline",12,TextAlignmentOptions.MidlineLeft);
+            libraryStatus=Label(panel,"Library status",22,447,680,42,"Selecting a level does not start the game. You decide when to begin.",12,TextAlignmentOptions.MidlineLeft);
             libraryScrim.gameObject.SetActive(false);RebuildSongRows();
+        }
+        public void OpenFreeSongSelection(){
+            if(app.Challenge.Active || app.Replay)return;
+            DismissMenus();songLibraryForFree=true;SetLibraryContext();RefreshSongLibrary();
+            libraryScrim.gameObject.SetActive(true);libraryScrim.SetAsLastSibling();ReleaseTextFocus();
+        }
+        void SetLibraryContext(){
+            libraryHeading.text=songLibraryForFree?"Choose a song":"Choose your level";
+            libraryHelp.text=songLibraryForFree?"Choose a song for Practice and Guidance. Free Mode has no score.":"Choose a level. Guidance previews it without scoring. Start begins a scored run.";
+            libraryStatus.text=songLibraryForFree?"Your recording is kept. Turn on Practice or press Guidance after choosing.":"Selecting a level does not start the game. You decide when to begin.";
         }
         void RebuildSongRows() {
             librarySpeed=app.Challenge.Speed;
             foreach(Transform child in libraryContent)Destroy(child.gameObject);levels.Clear();
             for(int i=0;i<BloomSongs.All.Length;i++) {
                 int index=i;var song=BloomSongs.All[i];
-                var row=Action(libraryContent,"Song "+i,4,0,660,()=>{app.SelectSong(index);libraryScrim.gameObject.SetActive(false);},48);
+                var row=Action(libraryContent,"Song "+i,4,0,660,()=>{app.SelectSong(index,songLibraryForFree);libraryScrim.gameObject.SetActive(false);ReleaseTextFocus();},48);
                 var text=row.GetComponentInChildren<TMP_Text>();text.fontSize=12;text.alignment=TextAlignmentOptions.MidlineLeft;text.margin=new Vector4(10,0,6,0);text.enableWordWrapping=true;
                 if(BloomCatalog.MainRank(song)>0){var chart=new BloomChart(song,app.Challenge.Profile,app.Challenge.Speed);text.text=song.Title+"  /  Level "+song.Level+"\nHighlight / "+chart.Duration.ToString("F0")+" s / "+(60d/chart.MeanInterval).ToString("F0")+" notes/min / "+chart.ZoneCount+" zones";}
                 else text.text=song.Title+"  /  Level "+song.Level+"\n"+song.Composer+"  /  "+song.Category+"  /  "+song.Notes.Length+" notes";
@@ -67,9 +78,9 @@ namespace DesertBloom {
         void RefreshSongLibrary() {
             if(levels.Count!=BloomSongs.All.Length || librarySpeed!=app.Challenge.Speed)RebuildSongRows();
             var song=app.SelectedSong;var chart=app.Challenge.Chart;
-            librarySelection.text=song.Title;libraryCategory.text="Level "+song.Level+" / highlight";
-            songInfo.text=chart.ZoneCount+" zones / "+(chart.Span*app.Challenge.zoneWidthCm).ToString("F0")+" cm / "+chart.Duration.ToString("F0")+" s\n"+(60d/chart.MeanInterval).ToString("F0")+" notes/min / "+song.Notes.Length+" notes\n"+song.Focus;
-            browseSongs.interactable=true;startRun.interactable=app.SelectedSong.Available;demo.interactable=app.SelectedSong.Available;
+            librarySelection.text=LevelSelected?song.Title:"Select a level to begin";libraryCategory.text=LevelSelected?"Level "+song.Level+" / "+song.Notes.Length+" notes":"Step 1 of 2";
+            songInfo.text=chart.ZoneCount+" zones / "+chart.Duration.ToString("F0")+" s / "+song.Notes.Length+" notes\nPerfect 100% / Good 60%\nWrong -20% of one note / Miss 0\nPlay every note to finish.";
+            browseSongs.interactable=!app.Challenge.Active;startRun.interactable=app.SelectedSong.Available;demo.interactable=app.SelectedSong.Available;
             if(app.Challenge.Active)libraryScrim.gameObject.SetActive(false);
             for(int i=0;i<levels.Count;i++) {
                 levels[i].gameObject.SetActive(true);((RectTransform)levels[i].transform).anchoredPosition=new Vector2(4,-i*58);

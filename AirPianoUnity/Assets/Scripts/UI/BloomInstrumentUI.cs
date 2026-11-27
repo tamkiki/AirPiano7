@@ -58,7 +58,7 @@ namespace DesertBloom {
             mixStatus.text=app.Mixed?(total<.001f?"Mix muted / raise a level":"Mix / adjust each instrument level"):("Solo / "+BloomInstruments.Names[(int)app.Instrument]+(app.Harmony || app.Reverb>.001f?" / effects enabled":" / original dry tone"));
         }
         void BeginMixFromSolo(){if(app.Mixed)return;int solo=(int)app.Instrument;app.StopPlayback();for(int i=0;i<3;i++)app.SetMixLevel(i,i==solo?.8f:0);}
-        public bool KeyboardCaptured=>EditingPort || Time.frameCount<=textInputReleaseFrame || LibraryVisible || SoundMenuVisible || (portList!=null && portList.gameObject.activeSelf) || app.Challenge.ResultsVisible;
-        public void DismissMenus(){CloseSongLibrary();if(instrumentMenu!=null)instrumentMenu.gameObject.SetActive(false);if(portList!=null)portList.gameObject.SetActive(false);if(port!=null)port.DeactivateInputField();if(UnityEngine.EventSystems.EventSystem.current!=null)UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);if(app.Challenge.ResultsVisible)app.Challenge.Cancel();}
+        public bool KeyboardCaptured=>ModernModalVisible || EditingPort || Time.frameCount<=textInputReleaseFrame || LibraryVisible || SoundMenuVisible || (portList!=null && portList.gameObject.activeSelf) || app.Challenge.ResultsVisible;
+        public void DismissMenus(){CloseModernMenus();CloseSongLibrary();if(instrumentMenu!=null)instrumentMenu.gameObject.SetActive(false);if(portList!=null)portList.gameObject.SetActive(false);if(port!=null)port.DeactivateInputField();if(UnityEngine.EventSystems.EventSystem.current!=null)UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);if(app.Challenge.ResultsVisible)app.Challenge.Cancel();}
     }
 }

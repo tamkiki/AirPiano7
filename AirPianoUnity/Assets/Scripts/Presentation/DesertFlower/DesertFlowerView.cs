@@ -17,7 +17,28 @@ namespace DesertBloom
             base.Awake(); raycastTarget=false;
             for(int i=0;i<7;i++) { outer[i]=System.Array.ConvertAll(BloomData.OuterHex[i],BloomData.Hex); inner[i]=System.Array.ConvertAll(BloomData.InnerHex[i],BloomData.Hex); centers[i]=BloomData.Hex(BloomData.Centers[i]); stamens[i]=BloomData.Hex(BloomData.Stamens[i]); }
         }
-        void Update() { SetVerticesDirty(); }
+        int heardVersion=-1,butterflyKey=-1,butterflyPitch;
+        Vector2 butterfly=new Vector2(640,248),flightFrom=new Vector2(640,248),flightTo=new Vector2(640,248);
+        float flightAt=-10,flightDuration=.35f;
+        public Vector2 ButterflyPosition=>butterfly;
+        public int ButterflyKey=>butterflyKey;
+        public int ButterflyPitch=>butterflyPitch;
+        public bool ButterflyVisible=>App!=null && !App.DinoTheme && gameObject.activeInHierarchy;
+        void Update() {
+            if(App!=null && !App.DinoTheme){
+                if(heardVersion!=App.SoundedCount){
+                    heardVersion=App.SoundedCount;
+                    if(App.LastSoundedKey>=0){
+                        butterflyKey=App.LastSoundedKey;butterflyPitch=App.LastSoundedPitch;flightFrom=butterfly;flightAt=App.Clock;
+                        flightTo=App.FlowerPosition(butterflyKey)+new Vector2(0,-76-Mathf.Clamp(butterflyPitch-12,-12,24)*.8f);
+                        flightDuration=Mathf.Clamp(Vector2.Distance(flightFrom,flightTo)/2200,.12f,.38f);
+                    }
+                }
+                float t=Mathf.Clamp01((App.Clock-flightAt)/flightDuration),ease=1-Mathf.Pow(1-t,3);
+                butterfly=Vector2.Lerp(flightFrom,flightTo,ease)+new Vector2(0,-Mathf.Sin(t*Mathf.PI)*24+Mathf.Sin(App.Clock*4)*2);
+            }
+            SetVerticesDirty();
+        }
         Vector2 ScreenPoint(Vector2 p) => new Vector2((p.x/1280f-.5f)*rectTransform.rect.width,(.5f-p.y/720f)*rectTransform.rect.height);
         void Vertex(Vector2 p,Color c) { mesh.AddVert(ScreenPoint(p),c,Vector2.zero); }
         void Quad(Vector2 a,Vector2 b,Vector2 c,Vector2 d,Color top,Color bottom) {
@@ -74,9 +95,30 @@ namespace DesertBloom
             }
             for(int i=0;i<65;i++) {float x=Mathf.Repeat(i*197.3f+time*(5+i%5),1280), y=Mathf.Repeat(i*71.7f-time*(3+i%4),720);Disc(new Vector2(x,y),1+i%3*.4f,new Color(1,.92f,.69f,.45f),new Color(1,.92f,.69f,0),8);}
             foreach(var p in App.Falling) {float t=Mathf.Clamp01(p.Progress),s=.5f-.5f*Mathf.Cos(t*Mathf.PI);Vector2 pos=Vector2.Lerp(p.Start,new Vector2(BloomData.KeyX(p.Note),606),s);pos.x+=Mathf.Sin(t*Mathf.PI*2+p.Phase)*14*Mathf.Sin(t*Mathf.PI);Petal(pos,Mathf.PI*.5f+Mathf.Sin(time*2+p.Phase)*.25f,38,18*(.72f+.28f*Mathf.Cos(time*3+p.Phase)),outer[p.Note],time*3,Mathf.Clamp01(p.Life));}
+            Butterfly(time);
+        }
+        void Butterfly(float time){
+            int key=Mathf.Max(0,butterflyKey);float flap=.35f+.65f*Mathf.Abs(Mathf.Sin(time*17));
+            Color bright=Color.Lerp(outer[key][1],new Color(1,.92f,.65f),.32f),edge=outer[key][0];
+            float recent=Mathf.Clamp01(1-(time-flightAt)/.5f);
+            for(int i=1;i<=4;i++){var p=Vector2.Lerp(butterfly,flightFrom,i*.045f);Disc(p,2.2f-i*.3f,new Color(1,.95f,.7f,recent*(.5f-i*.08f)),new Color(1,.95f,.7f,0),10);}
+            Disc(butterfly,30,new Color(1,.97f,.75f,.17f),new Color(1,.97f,.75f,0),32);
+            var palette=new[]{edge,bright,new Color(1,.97f,.84f)};
+            foreach(int side in new[]{-1,1}){
+                float a=side<0?-2.45f:-.69f;
+                Petal(butterfly+new Vector2(side*2,-1),a,29*flap,14,palette,time*4);
+                Petal(butterfly+new Vector2(side*2,2),-a,20*flap,12,palette,time*4+.5f);
+                Disc(butterfly+new Vector2(side*(10+6*flap),-8),2.4f,new Color(1,.98f,.85f),bright,12);
+            }
+            Line(butterfly+new Vector2(0,-9),butterfly+new Vector2(0,10),3,new Color(.20f,.13f,.27f));
+            Disc(butterfly+new Vector2(0,-10),3.2f,new Color(.24f,.15f,.30f),new Color(.24f,.15f,.30f),12);
+            for(int side=-1;side<=1;side+=2)Line(butterfly+new Vector2(0,-11),butterfly+new Vector2(side*7,-18),1,new Color(.24f,.15f,.30f));
         }
         void Flower(int i,float time) {
             Vector2 p=App.FlowerPosition(i);float open=App.Open[i],r=BloomData.Radius[i]*.84f*(.82f+open*.52f),w=r*BloomData.Aspect[i]*(.86f+open*.34f);
+            if(App.Glow[i]>.02f)Line(new Vector2(BloomData.KeyX(i),594),p+new Vector2(0,r),2.5f,new Color(1,.91f,.62f,App.Glow[i]*.65f));
+            if(App.UI!=null && App.UI.KeyState(i)==BloomKeyState.Target)Disc(p,r*1.7f,new Color(1,.86f,.42f,.23f),new Color(1,.86f,.42f,0));
+            if(App.Feedback.State(i,-1,AudioSettings.dspTime)==BloomKeyState.Wrong)Disc(p,r*1.4f,new Color(.95f,.2f,.23f,.3f),new Color(.95f,.2f,.23f,0));
             Color halo=outer[i][2];halo.a=.14f+App.Glow[i]*.25f;Disc(p,r*1.9f,halo,new Color(halo.r,halo.g,halo.b,0));
             Vector2 bottom=new Vector2(p.x+(i-3)*12,533),mid=new Vector2(p.x+Mathf.Sin(time*.7f+i*.85f)*16,(p.y+533)*.52f);
             Vector2 last=p+new Vector2(0,r*.22f);

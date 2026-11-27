@@ -48,7 +48,8 @@ namespace DesertBloom
             earned=timing=TimelineDelay=0;PendingMiss=false;Result=null;State=BloomRunState.Countdown;LastWrongNote=-1;
             Show(BloomJudgment.Ready,"Get ready / start at key "+(Expected+1),now);
         }
-        public void Cancel(){State=BloomRunState.Idle;Result=null;Judgment=BloomJudgment.None;LastWrongNote=-1;}
+        public void RebaseClock(double delta){if(Active){Origin+=delta;FeedbackUntil+=delta;}}
+        public void Cancel(){State=BloomRunState.Idle;Result=null;Judgment=BloomJudgment.None;LastWrongNote=LastInputNote=LastExpectedNote=-1;Index=Hits=Misses=Wrong=Combo=MaxCombo=Perfect=Good=0;earned=timing=TimelineDelay=FeedbackUntil=0;PendingMiss=false;Feedback="Choose a level, then start.";}
         void Show(BloomJudgment judgment,string text,double now){Judgment=judgment;Feedback=text;FeedbackUntil=now+1.15;Judged?.Invoke(judgment,LastInputNote,LastExpectedNote,now);}
         public void Tick(double now,double inputLag=0) {
             if(State==BloomRunState.Countdown && now>=Origin){State=BloomRunState.Playing;Show(BloomJudgment.Ready,"Go / play key "+(Expected+1),now);}

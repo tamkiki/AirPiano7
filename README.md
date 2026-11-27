@@ -1,5 +1,9 @@
 # AirPiano
 
+## November 27, 2026 update
+
+The current game is updated in the existing AirPianoUnity folder. Previous commits and existing files are preserved. See [11.27 version notes](AirPianoUnity/README-11.27.md). Version tag: v2026.11.27.
+
 A Unity air-piano game with **Desert flower** and **Dino orchard** scenes, five difficulty levels, and Piano, Guitar, and Kantele sounds.
 
 ## Open the game
@@ -35,3 +39,4 @@ Board: **Arduino Mega or Mega 2560 / ATmega2560**. Port on this workstation: **C
 - [Game Mode scoring](AirPianoUnity/Docs/ScoringRules.md)
 
 The repository contains game source, scenes, required assets and packages, firmware, build tools, and required third-party licenses/source material. Local archives, development history, test reports, recordings, screenshots, and Unity caches are excluded.
+

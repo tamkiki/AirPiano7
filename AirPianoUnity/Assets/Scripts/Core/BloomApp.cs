@@ -22,6 +22,9 @@ namespace DesertBloom
         public int Scale {get;private set;}
         public int GuideStep {get;private set;}
         public int TriggerCount {get;private set;}
+        public int SoundedCount {get;private set;}
+        public int LastSoundedKey=>lastSoundedKey;
+        public int LastSoundedPitch=>lastSoundedPitch;
         public bool Preset528 => false;
         public bool Harmony {get=>false;set{}} // Compatibility: accompaniment is permanently disabled.
         public bool Guide=true;
@@ -34,12 +37,13 @@ namespace DesertBloom
         }
         public void SetMixEnabled(bool enabled){Mixed=enabled;RefreshPendingSound();}
         public void SetMixLevel(int index,float value){var levels=MixLevels;levels[Mathf.Clamp(index,0,2)]=Mathf.Clamp01(value);MixLevels=levels;Mixed=true;RefreshPendingSound();}
-        public void SetReverb(float value){Reverb=Mathf.Clamp01(value);if(Audio!=null)Audio.SetReverb(Reverb);RefreshPendingSound();}
+        public void SetReverb(float value){Reverb=0;if(Audio!=null)Audio.SetReverb(0);RefreshPendingSound();}
         public void UseOriginalSound(){SetMixEnabled(false);SetHarmony(false);SetReverb(0);}
-        void RefreshPendingSound(){foreach(var note in pending)if(!note.Scheduled && (note.Source==NoteSource.Demo || note.Source==NoteSource.Preview)){var settings=note.Settings;settings.Instrument=Instrument;settings.Mixed=Mixed;settings.MixLevels=MixLevels;settings.Reverb=Reverb;note.Settings=settings;}if(Mixed && MixLevels.x+MixLevels.y+MixLevels.z<=.001f)Audio.StopHarmony();}
+        void RefreshPendingSound(){foreach(var note in pending)if(!note.Scheduled && (note.Source==NoteSource.Demo || note.Source==NoteSource.Preview)){var settings=note.Settings;settings.Instrument=Instrument;settings.Mixed=note.Source==NoteSource.Demo?false:Mixed;settings.MixLevels=MixLevels;settings.Reverb=0;note.Settings=settings;}if(Mixed && MixLevels.x+MixLevels.y+MixLevels.z<=.001f)Audio.StopHarmony();RequestSoundWarmup();}
         public bool Replay {get;private set;}
         public bool Demo {get;private set;}
         public bool TakeReplay => Replay && !Demo;
+        public BloomGuidancePhrase GuidancePhrase {get;private set;}
         public BloomFeedback Feedback {get;}=new BloomFeedback();
         public int RecordedCount => recording.Count;
         public int PendingCount => pending.Count;
@@ -82,9 +86,11 @@ namespace DesertBloom
             public bool Started,Scheduled;
         }
         readonly List<RecordedNote> recording=new List<RecordedNote>();
+        List<RecordedNote> freeTakeBackup;bool freeTakeNewOnInput;
         readonly List<PendingNote> pending=new List<PendingNote>();
         double takeOrigin,playbackEnd;
         bool newTakeOnInput;
+        bool guideBeforeDemo;int guideStepBeforeDemo;
         public IReadOnlyList<RecordedNote> RecordedNotes => recording;
         public float Reverb=0;
         string readout="";
@@ -109,7 +115,7 @@ namespace DesertBloom
             Theme=StartingTheme;
             if(SceneLayout==null)throw new System.InvalidOperationException("Open an authored AirPiano scene");
             SceneNavigation=SceneLayout.SceneManager;
-            Application.targetFrameRate=60;
+            Application.targetFrameRate=60;Application.runInBackground=true;
             BloomCatalog.Initialize();
             SelectedSongIndex=System.Array.FindIndex(BloomSongs.All,s=>s.Id=="happy-birthday");
             if(SelectedSongIndex<0)SelectedSongIndex=0;
@@ -119,7 +125,8 @@ namespace DesertBloom
             Challenge=SceneLayout.GameModeManager;Challenge.Initialize(this);
             Serial.Zone=Challenge.UpdateZone;
             UseSongScale();
-            QualitySettings.antiAliasing=8;
+            RestoreDisplayQuality();
+            WarmFreeSounds();
             Viewport=SceneLayout.MainCamera.GetComponent<BloomViewport>();Viewport.Refresh();
             var stage=SceneLayout.Viewport.gameObject;
             SceneLayout.Flowers=EnsureView(SceneLayout.Flowers,"Desert Flowers");SceneLayout.Flowers.App=this;
@@ -145,26 +152,40 @@ namespace DesertBloom
             step=Mathf.Clamp(step,0,SelectedSong.Notes.Length-1);
             bool custom=SelectedSong.Semitones!=null && (Guide || Challenge.Active || Demo);
             var settings=new SoundSettings{Instrument=Instrument,Mixed=Mixed,MixLevels=MixLevels,MelodyLine=Guide || Challenge.Active || Demo,Scale=Scale,Tuning=Preset528,Harmony=Harmony,Reverb=Reverb,CustomPitch=custom,MelodyPitch=custom?SelectedSong.Semitones[step]:BloomData.Intervals[Scale][SelectedSong.Notes[step]],
-                SongIndex=SelectedSongIndex,HarmonyRoot=BloomHarmony.Root(SelectedSongIndex,step),HarmonyAttack=BloomHarmony.Attack(SelectedSongIndex,step),RewardFlower=true,
-                NoteSeconds=(float)Mathf.Clamp((float)(Challenge.Chart.BeatSeconds*(Guide || Challenge.Active || Demo?1:Challenge.Speed)*System.Math.Min(SelectedSong.Beats[step]*.82,SelectedSong.Gates==null?SelectedSong.Beats[step]:SelectedSong.Gates[step])*.88),.25f,3.8f)};
-            if(custom && BloomArrangement.Chord(SelectedSong,step,out int bass,out bool attack)){settings.ArrangedChord=true;settings.ChordBass=bass;settings.HarmonyAttack=attack;}
+                SongIndex=SelectedSongIndex,HarmonyRoot=0,HarmonyAttack=false,RewardFlower=true,
+                NoteSeconds=custom?SongNoteSeconds(step):1.1f};
+
             return settings;
         }
         public void ReceiveJudgment(BloomJudgment judgment,int actual,int expected,double now){
             if(judgment!=BloomJudgment.None && judgment!=BloomJudgment.Ready && judgment!=BloomJudgment.Travel){int step=Mathf.Clamp(Challenge.Engine.Index,0,SelectedSong.Notes.Length-1);feedbackPitch=SelectedSong.Pitch(actual>=0?actual:expected,step);}
-            Feedback.Apply(judgment,actual,expected,now);
+            double duration=.35;
+            if(Challenge.Active){
+                int index=Challenge.Engine.Index;var onsets=Challenge.Chart.Onsets;
+                // Keep acknowledgement separate from the next cue without hiding fast beats.
+                if(judgment==BloomJudgment.Perfect || judgment==BloomJudgment.Good)duration=index+1<onsets.Length?System.Math.Min(.10/Challenge.Speed,(onsets[index+1]-onsets[index])*.20):.10/Challenge.Speed;
+                else if(judgment==BloomJudgment.Wrong)duration=.18;
+                else if(judgment==BloomJudgment.Miss)duration=.22;
+            }
+            Feedback.Apply(judgment,actual,expected,now,duration);
         }
         public void TriggerNote(int note,bool fromArduino=false) {
             if(fromArduino && UI!=null && UI.KeyboardCaptured)return;
             if(note<0 || note>6 || !SelectedSong.Available)return;
+            if(Replay || FocusPaused)return;
             double now=AudioSettings.dspTime;
             if(UI!=null)UI.PulseKey(note);
             bool inChallenge=Challenge!=null && Challenge.Active;
             int step=inChallenge?Challenge.Engine.Index:GuideStep;
             int expected=inChallenge?Challenge.Engine.Expected:SelectedSong.Notes[GuideStep];
             var settings=CaptureSettings(step);
+            if(UI!=null && UI.GameModeSelected && !inChallenge && !TakeReplay){
+                settings.CustomPitch=false;settings.MelodyPitch=BloomData.Intervals[Scale][note];settings.RewardFlower=true;settings.MelodyLine=false;
+                Feedback.Played(note,now);QueueNote(note,settings,now,NoteSource.Warmup);return;
+            }
             settings.MelodyPitch=settings.CustomPitch?SelectedSong.Pitch(note,step):BloomData.Intervals[Scale][note];
             if(Challenge!=null && !Challenge.Submit(note,now,fromArduino)){
+                if(inChallenge && Challenge.Engine.State==BloomRunState.Playing && note!=expected && !fromArduino)Feedback.WrongInput(note,now);
                 // Preparation and early/travel inputs stay audible in both scenes without scoring.
                 if(Challenge.Active && (Challenge.Engine.State==BloomRunState.Countdown || Challenge.Engine.Judgment==BloomJudgment.Travel && (!fromArduino || note==expected))){
                     settings.RewardFlower=false;settings.Harmony=false;settings.HarmonyAttack=false;
@@ -173,9 +194,7 @@ namespace DesertBloom
                 return;
             }
             {
-                if(Replay)StopPlayback(false);
                 bool correct=!inChallenge && !Guide || note==expected;
-                if(!inChallenge && !Guide){settings.HarmonyAttack=true;settings.HarmonyRoot=BloomHarmony.FreeRoot(note);}
                 settings.RewardFlower=correct;
                 if(!correct){settings.HarmonyAttack=false;}
                 if(!inChallenge && Guide){feedbackPitch=settings.MelodyPitch;Feedback.Apply(correct?BloomJudgment.Perfect:BloomJudgment.Wrong,note,expected,now);}
@@ -188,17 +207,17 @@ namespace DesertBloom
             QueueNote(note,settings,now,NoteSource.Live);
         }
         void QueueNote(int note,SoundSettings settings,double start,NoteSource source,int guideIndex=-1) {
-            settings.Harmony=false;settings.HarmonyAttack=false; // Also sanitize older recorded takes.
+            settings.Harmony=false;settings.HarmonyAttack=false;settings.ArrangedChord=false;settings.Reverb=0; // Also sanitize older recorded takes.
             TriggerCount++;
             var pendingNote=new PendingNote{Note=note,Settings=settings,Start=start,Due=start+.015,Source=source,GuideIndex=guideIndex};
             pending.Add(pendingNote);
-            if(start<=AudioSettings.dspTime){pendingNote.Started=true;StartVisual(pendingNote);pendingNote.Scheduled=true;ScheduleSound(pendingNote);}
+            if(start<=AudioSettings.dspTime){if((source==NoteSource.Live || source==NoteSource.Warmup) && Dino!=null)Dino.ReactToInput(note,start);pendingNote.Started=true;StartVisual(pendingNote);pendingNote.Scheduled=true;ScheduleSound(pendingNote);}
         }
         void ApplyRecordedSettings(SoundSettings settings) {
             Instrument=settings.Instrument;
             Mixed=settings.Mixed;MixLevels=settings.MixLevels;
             Scale=settings.Scale;Harmony=settings.Harmony;
-            Reverb=settings.Reverb;Audio.SetReverb(Reverb);
+            Reverb=0;Audio.SetReverb(0);
         }
         void StartVisual(PendingNote note) {
             int index=note.Note;
@@ -222,6 +241,7 @@ namespace DesertBloom
         void LandNote(PendingNote note) {
             int index=note.Note;var settings=note.Settings;
             lastSoundedKey=index;lastSoundedPitch=settings.MelodyPitch;
+            SoundedCount++;
             if(settings.RewardFlower){Glow[index]=1;Open[index]=1.12f;}
             if(note.Source==NoteSource.Demo || note.Source==NoteSource.Take){Feedback.Played(index,AudioSettings.dspTime);if(UI!=null)UI.PulseKey(index);}
             readout=BloomData.PitchName(settings.MelodyPitch)+" / "+(settings.Mixed?"Instrument mix":BloomInstruments.Names[(int)settings.Instrument])+" / "+BloomData.Frequency(settings.MelodyPitch).ToString("F1")+" Hz";
@@ -236,12 +256,14 @@ namespace DesertBloom
         }
         // Compatibility for old verification callers; there is one fixed tuning now.
         public void SetTuning(bool unused) { }
-        public void SetGuide(bool enabled){if(Challenge.Active)Challenge.Cancel();if(Replay)StopPlayback();Guide=enabled;if(enabled)UseSongScale();}
+        public void SetGuide(bool enabled){if(Challenge.Active)return;if(Replay)StopPlayback();Guide=enabled;if(enabled)UseSongScale();}
         public void UseSongScale(){Scale=BloomSongs.MajorScale;}
-        public void SelectSong(int index) {
-            Challenge.Cancel();StopPlayback();SelectedSongIndex=Mathf.Clamp(index,0,BloomSongs.All.Length-1);GuideStep=0;Guide=true;
-            UseSongScale();Challenge.RebuildChart();newTakeOnInput=true;
+        public void SelectSong(int index,bool freeSelection=false) {
+            if(!freeSelection && UI!=null && !UI.GameModeSelected)PreserveFreeTakeForRun();
+            Challenge.Cancel();StopPlayback();bool practice=Guide;SelectedSongIndex=Mathf.Clamp(index,0,BloomSongs.All.Length-1);GuideStep=0;Guide=freeSelection?practice:true;
+            UseSongScale();Challenge.RebuildChart();if(freeSelection)ResumeRecordingClock();else newTakeOnInput=true;
             readout="Level "+SelectedSong.Level+" / "+SelectedSong.Title;
+            if(UI!=null)UI.NotifySongSelected(freeSelection);
         }
         public bool KeyUsed(int note)=>TakeReplay || SelectedSong.Semitones==null || !(Guide || Challenge.Active || Demo) || System.Array.IndexOf(SelectedSong.Notes,note)>=0;
         public string KeyLabel(int note){
@@ -252,9 +274,13 @@ namespace DesertBloom
             int step=Challenge.Active?Challenge.Engine.Index:GuideStep;return BloomData.PitchName(SelectedSong.Pitch(note,step));
         }
         public void StartDemo() {
-            if(!SelectedSong.Available)return;
+            if(!Challenge.Active)EnsureGuidanceSoundReady();
+            if(!SelectedSong.Available || Challenge.Active || TakeReplay)return;
+            if(Demo){StopPlayback();return;}
+            guideBeforeDemo=Guide;guideStepBeforeDemo=GuideStep;
             Challenge.Cancel();UseSongScale();Challenge.RebuildChart();
-            StopPlayback();Replay=Demo=true;Guide=true;GuideStep=0;newTakeOnInput=true;
+            StopPlayback();Replay=Demo=true;Guide=true;GuideStep=0;
+            GuidancePhrase=new BloomGuidancePhrase(SelectedSong);
             playbackEnd=QueueSongPass(NoteSource.Demo,AudioSettings.dspTime+.12);
             readout=SelectedSong.Title+" / song demo";
         }
@@ -265,16 +291,17 @@ namespace DesertBloom
             readout="Sound preview / "+(Mixed?"instrument mix":BloomInstruments.Names[(int)Instrument]);
         }
         double QueueSongPass(NoteSource source,double origin) {
-            var chart=Challenge.Chart;
             for(int i=0;i<SelectedSong.Notes.Length;i++) {
-                QueueNote(SelectedSong.Notes[i],CaptureSettings(i),origin+chart.Onsets[i],source,i);
+                var settings=CaptureSettings(i);settings.NoteSeconds=(float)GuidancePhrase.Durations[i];settings.MelodyLine=true;settings.Mixed=false;settings.Reverb=0;
+                QueueNote(SelectedSong.Notes[i],settings,origin+GuidancePhrase.Onsets[i],source,i);
             }
-            return origin+chart.Duration+.1;
+            return origin+GuidancePhrase.Duration+.15;
         }
         public bool StartReplay() {
+            if(Challenge.Active)return false;
             if(recording.Count==0){readout="Play some notes first, then replay your performance.";return false;}
             Challenge.Cancel();
-            StopPlayback();Replay=true;Demo=false;newTakeOnInput=true;
+            StopPlayback();Replay=true;Demo=false;
             double origin=AudioSettings.dspTime+.12;
             foreach(var note in recording)QueueNote(note.Note,note.Settings,origin+note.Offset,NoteSource.Take);
             playbackEnd=0;foreach(var note in pending)playbackEnd=System.Math.Max(playbackEnd,note.Due+.4);
@@ -283,14 +310,24 @@ namespace DesertBloom
         }
         public void StopPlayback(bool resetDemoGuide=true) {
             bool wasDemo=Demo;
+            bool wasTake=TakeReplay;
             if(Dino!=null)Dino.ResetScene();
             Replay=Demo=false;pending.Clear();Falling.Clear();Audio.Silence();Feedback.Clear();
-            if(wasDemo && resetDemoGuide){GuideStep=0;readout="Demo stopped";}
+            if(wasDemo && resetDemoGuide){Guide=guideBeforeDemo;GuideStep=guideStepBeforeDemo;readout="Guidance stopped";}
+            if(wasTake || wasDemo)ResumeRecordingClock();
         }
         public void NewTake() {
             ResetPerformance();recording.Clear();newTakeOnInput=false;
             readout="New performance / recording your next notes.";
         }
+        public void PreserveFreeTakeForRun(){if(freeTakeBackup!=null)return;freeTakeBackup=new List<RecordedNote>(recording);freeTakeNewOnInput=newTakeOnInput;}
+        public void RestoreFreeTakeAfterRun(){
+            if(freeTakeBackup==null)return;
+            recording.Clear();recording.AddRange(freeTakeBackup);freeTakeBackup=null;newTakeOnInput=freeTakeNewOnInput;
+            // Time spent in Game Mode is not a silent gap in the free performance.
+            ResumeRecordingClock();
+        }
+        void ResumeRecordingClock(){takeOrigin=AudioSettings.dspTime-(recording.Count>0?recording[recording.Count-1].Offset+.25:0);}
         public void ResetPerformance() {
             if(Challenge!=null)Challenge.Cancel();
             StopPlayback();GuideStep=0;
@@ -298,17 +335,20 @@ namespace DesertBloom
             readout="";
         }
         void Update() {
+            if(UpdateFocusPause())return;
+            RecoverAudioIfNeeded();
             float dt=Time.unscaledDeltaTime;Clock+=dt;
             if(UI!=null && Input.GetKeyDown(KeyCode.Escape))UI.DismissMenus();
-            if(UI==null || !UI.KeyboardCaptured) {
+            if(KeyboardInputReady && (UI==null || !UI.KeyboardCaptured)) {
                 for(int i=0;i<7;i++)if(Input.GetKeyDown(letters[i]) || Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i)))TriggerNote(i);
-                if(Input.GetKeyDown(KeyCode.Space)){if(TakeReplay)StopPlayback();else StartReplay();}
-                if(Input.GetKeyDown(KeyCode.P)){if(Demo)StopPlayback();else StartDemo();}
+                if(Input.GetKeyDown(KeyCode.Space)){if(Replay)StopPlayback();else StartReplay();}
+                if(Input.GetKeyDown(KeyCode.P)){if(UI!=null)UI.ListenToSong();else if(Demo)StopPlayback();else StartDemo();}
                 if(Input.GetKeyDown(KeyCode.R))ResetPerformance();
-                if(Input.GetKeyDown(KeyCode.Return)){if(Challenge.Active)Challenge.EndRun();else Challenge.StartRun();}
+                if(Input.GetKeyDown(KeyCode.Return)){if(UI!=null)UI.PrimaryAction();else if(Challenge.Active)Challenge.EndRun();else Challenge.StartRun();}
             }
             for(int i=0;i<7;i++){Glow[i]=Mathf.MoveTowards(Glow[i],0,dt*.7f);Open[i]=Mathf.Lerp(Open[i],.42f,Mathf.Min(1,dt*.5f));for(int j=0;j<Attached[i].Length;j++){if(Regrow[i][j]>0)Regrow[i][j]-=dt;else Attached[i][j]=Mathf.Min(1,Attached[i][j]+dt*.72f);}}
             double now=AudioSettings.dspTime;
+            lastDsp=now;
             for(int i=0;i<pending.Count;) {
                 var note=pending[i];
                 if(!note.Started && now>=note.Start){note.Started=true;StartVisual(note);}
@@ -321,7 +361,7 @@ namespace DesertBloom
                 if(petal.Progress>=1){petal.Landed=true;petal.Life-=dt*.54f;}
                 if(petal.Life<=0)Falling.RemoveAt(i);
             }
-            if(Replay && now>=playbackEnd && pending.Count==0){bool wasDemo=Demo;Replay=Demo=false;GuideStep=0;if(wasDemo)readout="Demo finished";}
+            if(Replay && now>=playbackEnd && pending.Count==0){bool wasDemo=Demo;Replay=Demo=false;if(wasDemo){Guide=guideBeforeDemo;GuideStep=guideStepBeforeDemo;readout="Guidance finished";}ResumeRecordingClock();}
         }
     }
 }

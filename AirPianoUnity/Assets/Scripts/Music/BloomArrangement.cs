@@ -5,9 +5,9 @@ namespace DesertBloom {
         public static BloomSong Refine(BloomSong song) {
             int rank=BloomCatalog.MainRank(song);if(rank==0 || song.Semitones==null)return song;
             int maximum=rank==1?3:rank==2?4:rank==3?5:rank==4?6:7;
-            double[] meanIntervals={1.9,1.5,1.4,1.3,1.25};int[] repeats={1,1,1,1,1};
+            double[] meanIntervals={1.08,.88,.76,.70,.67};int[] repeats={1,1,1,1,1};
             var ordered=song.Beats.OrderBy(b=>b).ToArray();double typical=ordered[ordered.Length/2];
-            var sourceBeats=song.Beats.Select(b=>Math.Max(.8,Math.Min(1.5,b/typical))).ToArray();
+            var sourceBeats=song.Beats.Select(b=>Math.Max(.5,Math.Min(3,b/typical))).ToArray();
             int[] classes=song.Semitones.Select(p=>(p%12+12)%12).Distinct().OrderBy(x=>x).ToArray();
             int[] order=Enumerable.Range(0,classes.Length).ToArray(),best=null;double cheapest=double.MaxValue;
             var profile=new BloomAirProfile();
@@ -26,9 +26,15 @@ namespace DesertBloom {
             var pitches=Enumerable.Range(0,count).Select(i=>song.Semitones[i%song.Semitones.Length]).ToArray();
             var beats=Enumerable.Range(0,count).Select(i=>sourceBeats[i%sourceBeats.Length]).ToArray();
             double required=0;for(int i=1;i<count;i++)required=Math.Max(required,profile.RequiredSeconds(notes[i-1],notes[i],rank)/beats[i-1]);
-            double beatSeconds=Math.Max(required,meanIntervals[rank-1]*count/beats.Sum());
-            var gates=beats.Select(b=>b*.76).ToArray();
-            return new BloomSong(rank,song.Title,"One complete theme / no practice loops",notes,beats,beatSeconds,song.GoodWindow,song.PerfectWindow,song.Category,song.Composer,song.Id,pitches,gates,song.Source,"core-themes-v5");
+            // Stretch only a physically demanding transition, rather than slowing every note.
+            double target=meanIntervals[rank-1]*count,lo=0,hi=target/beats.Sum();
+            for(int iteration=0;iteration<40;iteration++){double middle=(lo+hi)*.5,total=beats[count-1]*middle;
+                for(int i=0;i<count-1;i++)total+=Math.Max(beats[i]*middle,profile.RequiredSeconds(notes[i],notes[i+1],rank)+.1);
+                if(total>target)hi=middle;else lo=middle;
+            }
+            double beatSeconds=Math.Max(.01,(lo+hi)*.5);
+            var gates=beats.Select(b=>b*.94).ToArray();
+            return new BloomSong(rank,song.Title,"One complete theme / no practice loops",notes,beats,beatSeconds,song.GoodWindow,song.PerfectWindow,song.Category,song.Composer,song.Id,pitches,gates,song.Source,"core-themes-v7");
         }
         public static bool Chord(BloomSong song,int step,out int bass,out bool attack) {
             int[] starts,roots;

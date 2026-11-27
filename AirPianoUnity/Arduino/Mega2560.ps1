@@ -14,8 +14,7 @@ $registryRoots=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HK
 foreach($entry in (Get-ChildItem $registryRoots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object DisplayName -Like 'Arduino IDE*')){
     if($entry.UninstallString -match '^"([^"]+)"'){$cliCandidates+=Join-Path (Split-Path $Matches[1]) 'resources/app/lib/backend/resources/arduino-cli.exe'}
 }
-$localArduinoInstall=Join-Path ('D:'+ [char]92 + [char]19979 + [char]36733 + 'APP') 'ardino/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe'
-$cliCandidates+=@($localArduinoInstall,"$env:LOCALAPPDATA/Programs/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe",'C:/Program Files/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe')
+$cliCandidates+=@("$env:LOCALAPPDATA/Programs/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe",'C:/Program Files/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe')
 $cli=$cliCandidates | Where-Object {$_ -and (Test-Path -LiteralPath $_)} | Select-Object -First 1
 if(!$cli){$command=Get-Command arduino-cli -CommandType Application -ErrorAction SilentlyContinue;if($command){$cli=$command.Source}}
 if(!$cli){throw 'Arduino CLI not found. Install Arduino IDE, or pass -ArduinoCli with its full path.'}

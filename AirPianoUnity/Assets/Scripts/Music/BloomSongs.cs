@@ -25,9 +25,9 @@ namespace DesertBloom
     }
     public sealed class BloomAirProfile
     {
-        // From the supplied firmware: 21 cm zones, 60 ms sampling, median filter, three confirmations.
+        // Current firmware: 10 cm zones, 60 ms sampling, median filter and two confirmations.
         // These are conservative design assumptions, not a claim of measured hardware latency.
-        public double ZoneWidthCm=21,SettleSeconds=.30,RepeatSeconds=.65,ArduinoOffsetSeconds=.25;
+        public double ZoneWidthCm=10,SettleSeconds=.30,RepeatSeconds=.65,ArduinoOffsetSeconds=.25;
         public double RequiredSeconds(int from,int to,int level) {
             if(from==to)return Math.Max(RepeatSeconds,SettleSeconds*2);
             double[] speedCmPerSecond={40,55,70,85,100};
@@ -49,12 +49,12 @@ namespace DesertBloom
                 int note=song.Notes[i];
                 if(note<0 || note>6 || song.Beats[i]<=0)throw new ArgumentException("Invalid song note or duration");
                 used[note]=true;min=Math.Min(min,note);max=Math.Max(max,note);
-                if(i>0){jump=Math.Max(jump,Math.Abs(note-song.Notes[i-1]));BeatSeconds=Math.Max(BeatSeconds,profile.RequiredSeconds(song.Notes[i-1],note,song.Level)/song.Beats[i-1]);}
+                if(i>0){jump=Math.Max(jump,Math.Abs(note-song.Notes[i-1]));}
             }
             BeatSeconds/=speed;
             foreach(bool u in used)if(u)ZoneCount++;
             MaxJump=jump;Span=max-min;Onsets=new double[song.Notes.Length];
-            for(int i=1;i<Onsets.Length;i++)Onsets[i]=Onsets[i-1]+song.Beats[i-1]*BeatSeconds;
+            for(int i=1;i<Onsets.Length;i++)Onsets[i]=Onsets[i-1]+Math.Max(song.Beats[i-1]*BeatSeconds,(profile.RequiredSeconds(song.Notes[i-1],song.Notes[i],song.Level)+.1)/speed);
             Duration=Onsets[Onsets.Length-1]+song.Beats[song.Beats.Length-1]*BeatSeconds;
         }
     }

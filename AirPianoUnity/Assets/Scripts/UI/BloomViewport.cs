@@ -16,10 +16,12 @@ namespace DesertBloom
             if(view==null)view=GetComponent<Camera>();
             width=Screen.width;height=Screen.height;
             float actual=width/(float)Mathf.Max(1,height);
-            if(actual>Aspect) {float w=Aspect/actual;view.rect=new Rect((1-w)*.5f,0,w,1);}
-            else {float h=actual/Aspect;view.rect=new Rect(0,(1-h)*.5f,1,h);}
+            Rect desired;
+            if(actual>Aspect) {float w=Aspect/actual;desired=new Rect((1-w)*.5f,0,w,1);}
+            else {float h=actual/Aspect;desired=new Rect(0,(1-h)*.5f,1,h);}
+            if(view.rect!=desired)view.rect=desired;
             // Keep the projection stable when the editor queries this camera against its preview target.
-            view.aspect=Aspect;
+            if(!Mathf.Approximately(view.aspect,Aspect))view.aspect=Aspect;
         }
         void LateUpdate(){if(width!=Screen.width || height!=Screen.height)Refresh();}
         // The editor can replace the Game-view render target without changing Screen dimensions.

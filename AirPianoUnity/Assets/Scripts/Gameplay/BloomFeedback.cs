@@ -13,19 +13,22 @@ namespace DesertBloom
         public double BannerUntil {get;private set;}
         public bool BannerActive(double now)=>now<BannerUntil;
         public bool FeedbackActive(double now)=>now<BannerUntil;
+        public bool HoldsNextCue(double now)=>FeedbackActive(now) && (Judgment==BloomJudgment.Perfect || Judgment==BloomJudgment.Good || Judgment==BloomJudgment.Miss);
+        // Visual correction is independent of scoring: early keyboard mistakes are audible but unscored.
+        public void WrongInput(int note,double now){if(note<0 || note>6)return;states[note]=BloomKeyState.Wrong;since[note]=now;until[note]=now+.55;}
         public void Clear(){Array.Clear(until,0,7);Judgment=BloomJudgment.None;BannerUntil=0;Actual=Expected=-1;}
-        public void Apply(BloomJudgment judgment,int actual,int expected,double now) {
+        public void Apply(BloomJudgment judgment,int actual,int expected,double now,double duration=.35) {
             if(judgment==BloomJudgment.Ready || judgment==BloomJudgment.Travel || judgment==BloomJudgment.None)return;
-            Array.Clear(until,0,7);
-            Judgment=judgment;Actual=actual;Expected=expected;BannerUntil=now+.35;
+            Judgment=judgment;Actual=actual;Expected=expected;BannerUntil=now+Math.Max(.09,Math.Min(.35,duration));
             int note=judgment==BloomJudgment.Miss?expected:actual;if(note<0 || note>6)return;
             states[note]=judgment==BloomJudgment.Wrong?BloomKeyState.Wrong:judgment==BloomJudgment.Miss?BloomKeyState.Miss:BloomKeyState.Correct;
-            since[note]=now;until[note]=BannerUntil;
+            since[note]=now;until[note]=judgment==BloomJudgment.Wrong?now+.55:BannerUntil;
         }
         public void Played(int note,double now){if(note<0 || note>6 || until[note]>now && states[note]!=BloomKeyState.Played)return;states[note]=BloomKeyState.Played;since[note]=now;until[note]=now+.22;}
         public BloomKeyState State(int note,int target,double now) {
-            if(FeedbackActive(now))return until[note]>now?states[note]:BloomKeyState.Idle;
+            if(HoldsNextCue(now))return until[note]>now?states[note]:BloomKeyState.Idle;
             if(until[note]>now) {
+                if(states[note]==BloomKeyState.Wrong && note==target)return BloomKeyState.Target;
                 // A repeated target acknowledges the hit, then cues the next gesture before its beat.
                 if(states[note]==BloomKeyState.Correct && note==target && now-since[note]>=.35)return BloomKeyState.Target;
                 return states[note];

@@ -461,7 +461,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e7b69ce1bf34e044ca56aab5a418d2eb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  zoneWidthCm: 21
+  zoneWidthCm: 10
   stableDetectionSeconds: 0.3
   releaseAndReturnSeconds: 0.65
   arduinoOffsetSeconds: 0.25

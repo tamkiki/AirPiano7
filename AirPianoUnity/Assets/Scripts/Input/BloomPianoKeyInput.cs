@@ -13,7 +13,8 @@ namespace DesertBloom {
         public void Pulse(){impulse=depression=1;Apply();}
         void Apply(){if(rect==null)return;rect.localScale=Vector3.one*(1-.035f*depression);rect.anchoredPosition=rest+Vector2.down*(2.2f*depression);if(flash!=null)flash.color=new Color(1,1,1,impulse*.10f);}
         void LateUpdate(){impulse=Mathf.MoveTowards(impulse,0,Time.unscaledDeltaTime*8);depression=Mathf.Lerp(depression,Mathf.Max(held?1:0,impulse),1-Mathf.Exp(-35*Time.unscaledDeltaTime));Apply();if(released){gesture=false;released=false;}}
-        void OnDisable(){gesture=held=released=false;impulse=depression=0;Apply();}
-        void OnApplicationFocus(bool focused){if(!focused){held=false;released=true;}}
+        public void ResetInteraction(){gesture=held=released=false;impulse=depression=0;Apply();}
+        void OnDisable(){ResetInteraction();}
+        void OnApplicationFocus(bool focused){if(!focused)ResetInteraction();}
     }
 }

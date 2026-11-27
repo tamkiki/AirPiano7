@@ -17,7 +17,7 @@ namespace DesertBloom {
         public bool IsAuthored(RectTransform rect)=>AuthoredUIElements!=null && System.Array.IndexOf(AuthoredUIElements,rect)>=0;
         public Transform UiParent(string name){
             if(name=="Seven piano keys" || name=="Keyboard help")return PianoKeyboard;
-            if(name=="COM port list" || name=="Browse song library" || name=="Sound settings overlay" || name=="Challenge result overlay")return Overlays;
+            if(name=="Paused game overlay" || name=="COM port list" || name=="Browse song library" || name=="Sound settings overlay" || name=="Challenge result overlay" || name=="Settings overlay" || name=="Progress history overlay" || name=="How to play overlay")return Overlays;
             return Panels;
         }
     }

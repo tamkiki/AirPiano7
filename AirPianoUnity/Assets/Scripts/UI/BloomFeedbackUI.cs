@@ -11,13 +11,14 @@ namespace DesertBloom
         readonly TMP_Text[] keyShortcuts=new TMP_Text[7];
         readonly Image[] keyIcons=new Image[7];
         Sprite correctIcon,wrongIcon,missIcon;
-        static readonly Color GrayKey=new Color(.23f,.25f,.29f,1),GoldKey=new Color(.89f,.68f,.23f,1),GreenKey=new Color(.10f,.52f,.29f,1),RedKey=new Color(.83f,.16f,.21f,1);
+        static readonly Color GrayKey=Color.white,GoldKey=new Color(.96f,.76f,.36f,1),GreenKey=new Color(.15f,.62f,.47f,1),RedKey=new Color(.87f,.30f,.35f,1);
         public bool VerdictVisible => false;
         public string VerdictText => "";
         public Color KeyColor(int note)=>keys[note].color;
         int TargetNote() {
             if(app.Challenge.ResultsVisible || app.Replay)return -1;
             if(app.Challenge.Active)return app.Challenge.CueKey;
+            if(GameModeSelected)return -1;
             if(app.DinoTheme && app.Dino!=null && !app.Dino.IdleCueReady)return -1;
             return app.Guide?app.SelectedSong.Notes[app.GuideStep]:-1;
         }
@@ -31,19 +32,27 @@ namespace DesertBloom
             bool gameMode=app.Challenge.Engine.State!=BloomRunState.Idle;
             for(int i=0;i<7;i++) {
                 var state=app.Feedback.State(i,target,now);Color c=GrayKey;
-                if(state==BloomKeyState.Target)c=Color.Lerp(GoldKey,new Color(1,.82f,.37f,1),.18f+.18f*Mathf.Sin(app.Clock*5));
+                float beatFlash=app.Challenge.Active?Mathf.Exp(-Mathf.Pow((float)((now-app.Challenge.Engine.Due)/.09),2)):.25f;
+                if(state==BloomKeyState.Target)c=Color.Lerp(GoldKey,new Color(1,.96f,.70f,1),.15f+.75f*beatFlash);
                 else if(state==BloomKeyState.Correct)c=GreenKey;
                 else if(state==BloomKeyState.Wrong)c=RedKey;
                 else if(state==BloomKeyState.Miss)c=new Color(.15f,.16f,.19f,1);
-                else if(state==BloomKeyState.Played)c=new Color(.43f,.46f,.52f,1);
-                keys[i].color=c;hints[i].enabled=state==BloomKeyState.Target;
-                noteLabels[i].color=state==BloomKeyState.Target?new Color(.15f,.12f,.07f,1):ink;
-                keyStatus[i].text=gameMode?"":state==BloomKeyState.Target?"PLAY NEXT":state==BloomKeyState.Correct?"CORRECT":state==BloomKeyState.Wrong?"WRONG":state==BloomKeyState.Miss?"MISS":state==BloomKeyState.Played?"PLAYING":"";
-                keyStatus[i].color=state==BloomKeyState.Target?new Color(.15f,.12f,.07f,1):ink;
-                keyShortcuts[i].color=state==BloomKeyState.Target?new Color(.15f,.12f,.07f,1):ink;
+                else if(state==BloomKeyState.Played)c=new Color(.72f,.82f,.88f,1);
+                bool preview=state==BloomKeyState.Idle && app.Challenge.Active && app.Challenge.PreviewKey==i;
+                if(preview)c=new Color(.72f,.84f,.91f,1);
+                keys[i].color=c;hints[i].enabled=state==BloomKeyState.Target || preview;
+                if(state==BloomKeyState.Target || preview){
+                    float progress=app.Challenge.Active?Mathf.Clamp01(1+(float)((now-app.Challenge.Engine.Due)/app.SelectedSong.GoodWindow)):1;
+                    hints[i].rectTransform.sizeDelta=new Vector2(93*progress,4);
+                    hints[i].color=preview?new Color(.28f,.58f,.73f,1):Color.Lerp(new Color(1,.83f,.36f,1),Color.white,beatFlash);
+                }
+                Color textColor=state==BloomKeyState.Wrong || state==BloomKeyState.Correct || state==BloomKeyState.Miss?Color.white:new Color(.10f,.15f,.20f,1);
+                noteLabels[i].color=textColor;
+                keyStatus[i].text="";
+                keyShortcuts[i].color=textColor;
                 bool icon=state==BloomKeyState.Correct || state==BloomKeyState.Wrong || state==BloomKeyState.Miss;
                 keyIcons[i].gameObject.SetActive(icon);if(icon)keyIcons[i].sprite=state==BloomKeyState.Correct?correctIcon:state==BloomKeyState.Wrong?wrongIcon:missIcon;
-                string name=app.KeyLabel(i);if(noteLabels[i].text!=name)noteLabels[i].text=name;
+                string name=(i+1).ToString();if(noteLabels[i].text!=name)noteLabels[i].text=name;
             }
         }
         static float DistanceToSegment(Vector2 p,Vector2 a,Vector2 b){float t=Mathf.Clamp01(Vector2.Dot(p-a,b-a)/(b-a).sqrMagnitude);return Vector2.Distance(p,Vector2.Lerp(a,b,t));}

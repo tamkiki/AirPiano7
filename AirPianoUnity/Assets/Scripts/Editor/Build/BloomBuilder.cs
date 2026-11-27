@@ -61,7 +61,7 @@ namespace DesertBloom.Editor
         public static void OpenDino(){if(EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())EditorSceneManager.OpenScene(DinoScene);}
         [MenuItem("AirPiano/Build Windows")]
         public static void Build() {
-            BloomCatalog.Initialize();
+            BloomDisplaySetup.ConfigureProject();BloomCatalog.Initialize();
             VerifyOptionalDevelopmentRules();
             EnsureTextResources();EnsurePiano();
             if(!File.Exists(Scene) || !File.Exists(DinoScene))CreateScene();

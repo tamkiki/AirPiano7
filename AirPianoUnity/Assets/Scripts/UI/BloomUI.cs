@@ -18,7 +18,7 @@ namespace DesertBloom
         RectTransform guidePanel,portList;
         Image[] keys=new Image[7],hints=new Image[7];
         TMP_Text[] noteLabels=new TMP_Text[7];
-        Button guide,demo,takeReplay,connect;
+        Button guide,demo,takeReplay,connect,reset;
         Button flowerTheme,dinoTheme;
         public Button FlowerThemeButton => flowerTheme;
         public Button DinoThemeButton => dinoTheme;
@@ -46,12 +46,12 @@ namespace DesertBloom
             font=Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
             if(font==null)throw new InvalidOperationException("TMP Essential Resources are required. Use Desert Bloom / Build Windows.");
             roundedTexture=MakeRoundedTexture();
-            rounded=Sprite.Create(roundedTexture,new Rect(0,0,64,64),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,new Vector4(16,16,16,16));
+            rounded=Sprite.Create(roundedTexture,new Rect(0,0,128,128),new Vector2(.5f,.5f),200,0,SpriteMeshType.FullRect,new Vector4(32,32,32,32));
             if(EventSystem.current==null && app.SceneLayout==null){var input=new GameObject("UI input",typeof(EventSystem),typeof(StandaloneInputModule));input.transform.SetParent(app.transform,false);}
 
             var top=Panel(transform,"Performance controls",226,16,828,64);
             guide=Action(top,"Guide",302,15,160,()=>app.SetGuide(!app.Guide),34);
-            Action(top,"Reset / R",476,15,150,app.ResetPerformance,34);
+            reset=Action(top,"Reset / R",476,15,150,app.ResetPerformance,34);
             demo=Action(top,"Demo / P",640,15,170,()=>{if(app.Demo)app.StopPlayback();else app.StartDemo();},34);
             readout=Label(transform,"Note readout",256,192,768,25,"",13);
 
@@ -66,17 +66,17 @@ namespace DesertBloom
                 var existing=b.GetComponentInChildren<TMP_Text>();Destroy(existing.gameObject);
                 // Keep a stationary, full-size raycast surface while animating only the artwork.
                 b.GetComponent<Image>().color=Color.clear;
-                var face=Image(b.transform,"Key face",0,0,102,89,idle);keys[i]=face;b.targetGraphic=face;
-                noteLabels[i]=Label(face.transform,"Note",0,3,102,38,"",28);
+                var face=Image(b.transform,"Key face",0,0,102,89,idle,false);keys[i]=face;b.targetGraphic=face;
+                noteLabels[i]=Label(face.transform,"Note",0,8,102,44,(i+1).ToString(),36);noteLabels[i].fontStyle=FontStyles.Bold;
                 keyStatus[i]=Label(face.transform,"Key status",0,40,102,23,"",11);
                 keyIcons[i]=Image(face.transform,"Note judgment",81,6,16,16,Color.white,false);
-                keyShortcuts[i]=Label(face.transform,"Shortcut",0,65,102,20,BloomData.Shortcuts[i],12);
+                keyShortcuts[i]=Label(face.transform,"Shortcut",0,56,102,26,"ASDFGHJ"[i].ToString(),18);keyShortcuts[i].fontStyle=FontStyles.Bold;
                 hints[i]=Image(face.transform,"Guide highlight",0,0,102,3,new Color(1,.87f,.55f,.95f),false);
                 var pressFlash=Image(face.transform,"Press glow",1,1,100,87,new Color(1,1,1,0));
                 keyPress[i]=b.gameObject.AddComponent<BloomPianoKeyInput>();keyPress[i].Initialize(app,note,pressFlash,(RectTransform)face.transform);
                 b.onClick.RemoveAllListeners();b.onClick.AddListener(keyPress[i].ClickFallback);
             }
-            Label(transform,"Keyboard help",256,699,768,19,"1 - 7 / A S D F G H J   |   SPACE replay mine   |   P demo   |   R reset",11);
+            Label(transform,"Keyboard help",256,699,768,19,"Press 1 - 7 or A S D F G H J   |   Release before repeating a key",11);
 
             var serial=Panel(transform,"Arduino connection",12,18,198,178);
             Label(serial,"Serial title",12,8,174,25,"ARDUINO / AIR PIANO",12,TextAlignmentOptions.MidlineLeft);
@@ -98,6 +98,7 @@ namespace DesertBloom
             Label(themes,"Background title",10,5,180,22,"BACKGROUND",12);
             flowerTheme=Action(themes,"1 / Desert flower",10,33,180,()=>app.SetTheme(BloomTheme.Flowers),30);
             dinoTheme=Action(themes,"2 / Dino orchard",10,72,180,()=>app.SetTheme(BloomTheme.Dino),30);
+            InitializeModernUI(top,serial,takePanel,themes);
             Refresh();
         }
         RectTransform Rect(Transform parent,string name,float x,float y,float w,float h) {
@@ -115,8 +116,8 @@ namespace DesertBloom
         }
         RectTransform Panel(Transform parent,string name,float x,float y,float w,float h) => (RectTransform)Image(parent,name,x,y,w,h,new Color(.105f,.075f,.10f,.75f)).transform;
         TMP_Text Label(Transform parent,string name,float x,float y,float w,float h,string text,float size,TextAlignmentOptions alignment=TextAlignmentOptions.Center) {
-            var r=Rect(parent,name,x,y,w,h);var label=r.GetComponent<TextMeshProUGUI>();if(label==null)label=r.gameObject.AddComponent<TextMeshProUGUI>();label.font=font;label.fontSize=size;label.color=ink;label.text=text;label.alignment=alignment;
-            label.enableWordWrapping=false;label.overflowMode=TextOverflowModes.Overflow;label.raycastTarget=false;label.extraPadding=true;return label;
+            var r=Rect(parent,name,x,y,w,h);var label=r.GetComponent<TextMeshProUGUI>();if(label==null)label=r.gameObject.AddComponent<TextMeshProUGUI>();label.font=font;label.fontSize=Mathf.Max(12,size);label.color=ink;label.text=text;label.alignment=alignment;
+            label.enableWordWrapping=false;label.overflowMode=TextOverflowModes.Ellipsis;label.raycastTarget=false;label.extraPadding=true;return label;
         }
         Button Action(Transform parent,string text,float x,float y,float w,UnityAction clicked,float h=29) {
             var image=Image(parent,text,x,y,w,h,idle);image.raycastTarget=true;
@@ -155,32 +156,35 @@ namespace DesertBloom
             for(int i=0;i<ports.Length;i++){string selected=ports[i];Action(portList,selected,12,6+i*32,174,()=>{port.text=selected;portList.gameObject.SetActive(false);});}
             portList.gameObject.SetActive(true);portList.SetAsLastSibling();
         }
-        void State(Button b,string text,bool on=false) {b.GetComponent<Image>().color=on?active:idle;var label=b.GetComponentInChildren<TMP_Text>();if(label.text!=text)label.text=text;}
+        void State(Button b,string text,bool on=false) {b.GetComponent<Image>().color=on?active:idle;var label=b.GetComponentInChildren<TMP_Text>(true);if(label.text!=text)label.text=text;}
         void LateUpdate(){if(app!=null)Refresh();}
         void Refresh() {
+            RefreshModernUI();
             RefreshInstrumentUI();
             State(flowerTheme,"1 / Desert flower",app.Theme==BloomTheme.Flowers);State(dinoTheme,"2 / Dino orchard",app.DinoTheme);
-            State(guide,"Guide "+(app.Guide?"ON":"OFF"),app.Guide);
-            State(demo,app.Demo?"Stop demo":"Demo / P",app.Demo);
+            State(guide,"Practice "+(app.Guide?"ON":"OFF"),!GameModeSelected && app.Guide);
+            State(demo,app.Demo?"Stop guidance":"Guidance",app.Demo);
             State(takeReplay,app.TakeReplay?"Stop replay":"Replay my playing",app.TakeReplay);takeReplay.interactable=app.RecordedCount>0;
             takeStatus.text=(app.TakeReplay?"Replaying / ":"Saved / ")+app.RecordedCount+" notes";
             State(connect,app.Serial.Running?"Disconnect":"Connect Arduino",app.Serial.Running);
             readout.color=app.DinoTheme?new Color(.12f,.28f,.25f,1):ink;
-            string noteReadout=app.DinoTheme && app.Challenge.Active && app.Challenge.Engine.State==BloomRunState.Countdown?"Get ready / play when the apple reaches the ring":app.Readout;
+            string noteReadout=app.Demo?"GUIDANCE / "+app.SelectedSong.Title+" / "+app.GuidancePhrase.Bpm+" BPM / "+BloomInstruments.Names[(int)app.Instrument]+" solo":app.TakeReplay?"RECORDING PLAYBACK / no score / Space to stop":app.Challenge.Active?"":GameModeSelected?(LevelSelected?"Ready / Press Start Level "+app.SelectedSong.Level+" to score / practice keys do not count":"Choose a level, then press Start to score"):"FREE MODE / play freely / no score";
             if(readout.text!=noteReadout)readout.text=noteReadout;if(status.text!=app.Serial.Status)status.text=app.Serial.Status;
-            guidePanel.gameObject.SetActive(app.Guide && !app.Challenge.Active && !app.Challenge.ResultsVisible);
+            guidePanel.gameObject.SetActive(app.Guide && !GameModeSelected && !app.Challenge.Active && !app.Challenge.ResultsVisible && !app.Demo);
             var song=app.SelectedSong;
             if(app.Guide){
                 guideProgress.text="LEVEL "+song.Level+" / "+song.Title+"    "+(app.GuideStep+1)+" / "+song.Notes.Length;
-                guideSequence.text=app.Feedback.FeedbackActive(AudioSettings.dspTime) || TargetNote()<0?"":"PLAY: "+app.KeyLabel(song.Notes[app.GuideStep])+" / KEY "+(song.Notes[app.GuideStep]+1);
+                guideSequence.text=app.Feedback.FeedbackActive(AudioSettings.dspTime) || TargetNote()<0?"":"PRESS "+(song.Notes[app.GuideStep]+1)+" / "+"ASDFGHJ"[song.Notes[app.GuideStep]];
             }
             RefreshKeyboard();
             RefreshChallengeUI();
         }
         static Texture2D MakeRoundedTexture() {
-            var t=new Texture2D(64,64,TextureFormat.RGBA32,false);t.name="Antialiased rounded UI";t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            for(int y=0;y<64;y++)for(int x=0;x<64;x++){float dx=Mathf.Max(Mathf.Abs(x-31.5f)-19.5f,0),dy=Mathf.Max(Mathf.Abs(y-31.5f)-19.5f,0);float a=Mathf.Clamp01(12.5f-Mathf.Sqrt(dx*dx+dy*dy));t.SetPixel(x,y,new Color(1,1,1,a));}t.Apply();return t;
+            const int size=128;var t=new Texture2D(size,size,TextureFormat.RGBA32,false){name="High density rounded UI",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+            var pixels=new Color[size*size];
+            for(int y=0;y<size;y++)for(int x=0;x<size;x++){float dx=Mathf.Max(Mathf.Abs(x-(size-1)*.5f)-39,0),dy=Mathf.Max(Mathf.Abs(y-(size-1)*.5f)-39,0);pixels[y*size+x]=new Color(1,1,1,Mathf.Clamp01(25-Mathf.Sqrt(dx*dx+dy*dy)));}
+            t.SetPixels(pixels);t.Apply();return t;
         }
-        void OnDestroy(){if(rounded)Destroy(rounded);if(roundedTexture)Destroy(roundedTexture);if(starSprite)Destroy(starSprite);if(starTexture)Destroy(starTexture);DestroyIcon(correctIcon);DestroyIcon(wrongIcon);DestroyIcon(missIcon);}
+        void OnDestroy(){DestroyKeyboardSkin();if(rounded)Destroy(rounded);if(roundedTexture)Destroy(roundedTexture);if(starSprite)Destroy(starSprite);if(starTexture)Destroy(starTexture);DestroyIcon(correctIcon);DestroyIcon(wrongIcon);DestroyIcon(missIcon);}
     }
 }
